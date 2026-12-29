@@ -41,7 +41,7 @@ export function renderTutorialsPage(onStartScenarioTutorial) {
     const res = solveCircuit(comps, wires);
     const physicalSvg = renderCircuitSVG(comps, wires, res, {
       interactive: false,
-      viewBox: '15 105 1090 330',
+      viewBox: '15 102 1090 372',
       caption: `实物接线参考图（${sc.title}）— 与上方仿真器中的接线柱位置一一对应`,
     });
 
@@ -139,11 +139,11 @@ export function renderDocsPage() {
           <thead><tr><th>器件</th><th>仿真类型</th><th>端子标识</th><th>工作原理</th></tr></thead>
           <tbody>
             <tr><td><b>电源配电箱</b></td><td>power</td><td>L / N / PE（内置断路器扳手）</td><td>提供 220V 火线、零线与保护地。断路器跳闸后必须排除短路再合闸复位。</td></tr>
-            <tr><td><b>单控开关</b></td><td>switch1</td><td>L（进线）、L1（出线）</td><td>SPST 单刀单掷。闭合时 L↔L1 导通，断开时切断。</td></tr>
-            <tr><td><b>双控开关</b></td><td>switch2</td><td>L（公共端 COM）、L1、L2</td><td>SPDT 单刀双掷。内部动触头始终接通 L-L1 或 L-L2 之一。</td></tr>
-            <tr><td><b>中途/多控开关</b></td><td>switchMulti</td><td>L1、L2（一侧）/ L11、L21（另一侧）</td><td>DPDT 双刀双掷。直通位 L1-L11、L2-L21；交叉位 L1-L21、L2-L11。</td></tr>
+            <tr><td><b>单控开关</b></td><td>switch1</td><td>L（进线）、L1（出线）</td><td>86 型大翘板面板。SPST 单刀单掷：闭合时 L↔L1 导通，断开时切断。正面与双控外观一致，区别在背面端子数。</td></tr>
+            <tr><td><b>双控开关</b></td><td>switch2</td><td>L（公共端 COM）、L1、L2</td><td>86 型一开双控面板（单翘板）。SPDT 单刀双掷：拨动翘板使公共端 L 在 L1、L2 间切换，下方铭牌实时标注 L↔L1 或 L↔L2。</td></tr>
+            <tr><td><b>中途/多控开关</b></td><td>switchMulti</td><td>L1、L2（一侧）/ L11、L21（另一侧）</td><td>86 型多控/中途面板（单翘板，背面 4 个端子 L1、L2、L11、L21）。直通位 L1-L11、L2-L21；交叉位 L1-L21、L2-L11。</td></tr>
             <tr><td><b>灯泡</b></td><td>lamp</td><td>L（中心触点）、N（螺纹壳）</td><td>两端电压达到约 220V 时正常发光（仿真阈值 180V，20V~180V 显示欠压微亮）。</td></tr>
-            <tr><td><b>五孔插座</b></td><td>socket</td><td>L、N、PE ⏚</td><td>显示 L-N 实测电压，可点击“负载开关”模拟插接电器，并实时检测极性与接地。</td></tr>
+            <tr><td><b>五孔插座</b></td><td>socket</td><td>L、N、PE ⏚</td><td>86 型新国标正五孔面板（GB/T 2099.1）：上方两条竖扁孔为两极插孔（左零 N、右火 L），下方三孔为顶部竖地孔 ⏚ 加八字斜扁孔（左零右火）。背面黄铜端子标注 L、N、PE，面板上“左零右火上接地”一一对应。</td></tr>
           </tbody>
         </table>
       </div>
@@ -176,6 +176,7 @@ export function renderDocsPage() {
       <ul class="doc-ul">
         <li><b>手动连线</b>：支持两种手势——①点击起点接线柱（出现红圈），再点击终点接线柱；②按住起点接线柱直接拖动到终点接线柱松开。</li>
         <li><b>导线改色与删除</b>：单击导线选中，上方色板改色（未选中导线时选择色板决定下一根线的颜色，选“智能”则按电气规范自动配色）；按 Delete/Backspace 或双击导线删除。</li>
+        <li><b>国标面板外观</b>：开关为 86 型一位大翘板面板（单控/双控/多控正面一致），下方铭牌标明当前档位，勾选画布上方“内部触点透视”可在面板上叠加内部触点原理图；插座为新国标五孔扁孔面板，遵循左零右火上接地，周围黄铜十字螺丝块为背面接线端子。</li>
         <li><b>快捷键</b>：Delete 删除选中导线；Esc 取消当前连线；Ctrl+Z 撤销上一步（最多 50 步）。</li>
         <li><b>自动保存与导入导出</b>：每个场景的手动接线会自动保存在浏览器本地；可通过右上角导出 JSON 分享接线方案。</li>
         <li><b>分步教程</b>：点击“📘 分步接线教程”后画布清空，右侧面板逐步提示并高亮目标端子，连对自动打勾并推进。</li>

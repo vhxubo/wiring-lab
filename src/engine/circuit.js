@@ -25,31 +25,31 @@ export const WIRE_PALETTE = [
 
 export const COMPONENT_DEFS = {
   power: {
-    name: '电源与断路器',
+    name: '电源与断路器 (DZ47 2P)',
     shortName: '电源',
     width: 130,
     height: 168,
     terminals: [
-      { key: 'L', dx: 82, dy: -50, label: 'L', color: COLORS.L, kind: 'L' },
-      { key: 'N', dx: 82, dy: 0, label: 'N', color: COLORS.N, kind: 'N' },
-      { key: 'PE', dx: 82, dy: 50, label: 'PE', color: COLORS.PE, kind: 'PE' },
+      { key: 'L', dx: 84, dy: -50, label: 'L', color: COLORS.L, kind: 'L' },
+      { key: 'N', dx: 84, dy: 0, label: 'N', color: COLORS.N, kind: 'N' },
+      { key: 'PE', dx: 84, dy: 50, label: 'PE', color: COLORS.PE, kind: 'PE' },
     ],
   },
   switch1: {
-    name: '单控开关 (SPST)',
+    name: '86型一开单控 (SPST)',
     shortName: '单控开关',
-    width: 88,
-    height: 108,
+    width: 96,
+    height: 96,
     terminals: [
       { key: 'L', dx: -58, dy: 0, label: 'L', color: '#fb8c00', kind: 'switch' },
       { key: 'L1', dx: 58, dy: 0, label: 'L1', color: '#fb8c00', kind: 'switch' },
     ],
   },
   switch2: {
-    name: '双控开关 (SPDT 单刀双掷)',
+    name: '86型一开双控 (SPDT)',
     shortName: '双控开关',
     width: 96,
-    height: 116,
+    height: 96,
     terminals: [
       { key: 'L', dx: -68, dy: 0, label: 'L', color: '#fb8c00', kind: 'switch' },
       { key: 'L1', dx: 68, dy: -34, label: 'L1', color: '#fb8c00', kind: 'switch' },
@@ -57,10 +57,10 @@ export const COMPONENT_DEFS = {
     ],
   },
   switchMulti: {
-    name: '多控/中途开关 (DPDT 双刀双掷)',
+    name: '86型中途多控开关 (DPDT)',
     shortName: '中途开关',
-    width: 104,
-    height: 126,
+    width: 96,
+    height: 96,
     terminals: [
       { key: 'L1', dx: -74, dy: -34, label: 'L1', color: '#fb8c00', kind: 'switch' },
       { key: 'L2', dx: -74, dy: 34, label: 'L2', color: '#fb8c00', kind: 'switch' },
@@ -79,14 +79,14 @@ export const COMPONENT_DEFS = {
     ],
   },
   socket: {
-    name: '五孔插座',
+    name: '86型五孔插座（GB/T 2099.1）',
     shortName: '插座',
-    width: 112,
-    height: 124,
+    width: 96,
+    height: 96,
     terminals: [
-      { key: 'L', dx: -40, dy: -80, label: 'L', color: COLORS.L, kind: 'L' },
-      { key: 'N', dx: 40, dy: -80, label: 'N', color: COLORS.N, kind: 'N' },
-      { key: 'PE', dx: 0, dy: 80, label: 'PE ⏚', color: COLORS.PE, kind: 'PE' },
+      { key: 'N', dx: -64, dy: -80, label: 'N', color: COLORS.N, kind: 'N' },
+      { key: 'L', dx: 64, dy: -80, label: 'L', color: COLORS.L, kind: 'L' },
+      { key: 'PE', dx: 0, dy: 80, label: 'PE⏚', color: COLORS.PE, kind: 'PE' },
     ],
   },
 };

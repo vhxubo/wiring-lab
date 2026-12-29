@@ -8,6 +8,12 @@ import {
 import { SCENARIOS, getScenario, presetWires, makeWire } from '../src/engine/scenarios.js';
 import { renderCircuitSVG, wirePathD, escapeHtml } from './renderer.js';
 
+function stateCellLabel(type, st) {
+  if (type === 'switch1') return st ? '闭合 ON' : '断开 OFF';
+  if (type === 'switch2') return st ? 'L↔L2' : 'L↔L1';
+  return st ? '交叉位' : '直通位';
+}
+
 function allDoneCheck(arr) {
   return arr.every(Boolean);
 }
@@ -25,6 +31,7 @@ export class Simulator {
     this.history = [];
     this.tutorial = null; // { active, focusStep }
     this.logicCache = null;
+    this.xray = false;
     this.bindGlobalEvents();
     this.loadScenario('single');
   }
@@ -271,6 +278,10 @@ export class Simulator {
       if (btn) this.loadScenario(btn.dataset.scenario);
     });
 
+    document.getElementById('chk-xray').addEventListener('change', (e) => {
+      this.xray = e.target.checked;
+      this.renderCanvas();
+    });
     document.getElementById('btn-tutorial').addEventListener('click', () => this.startTutorial());
     document.getElementById('btn-auto-wire').addEventListener('click', () => this.autoWire());
     document.getElementById('btn-clear-wires').addEventListener('click', () => this.clearWires());
@@ -636,6 +647,7 @@ export class Simulator {
       pendingTerm: this.pendingTerm,
       highlightTerms,
       shortTerms: this.result.shortedTerminals || [],
+      xray: this.xray,
       caption: capText,
     });
   }
@@ -699,13 +711,13 @@ export class Simulator {
             <tbody id="truth-body">
               ${logic.rows.map((r) => `
                 <tr class="${r.mask === curMask ? 'current-row' : ''}" data-mask="${r.mask}">
-                  ${r.states.map((s) => `<td>${s ? '闭合/位1' : '断开/位0'}</td>`).join('')}
+                  ${r.states.map((st, i) => `<td>${stateCellLabel(logic.switches[i].type, st)}</td>`).join('')}
                   <td><strong style="color:${r.lampLit ? '#e65100' : '#78909c'}">${r.anyShort ? '短路跳闸' : r.lampLit ? '💡 亮' : '○ 灭'}</strong></td>
                 </tr>`).join('')}
             </tbody>
           </table>
         </div>
-        <p class="mini-note">说明：蓝色高亮行为当前开关组合。点击画布中的开关本体会立即刷新。双控开关显示位1/位0代表内部档位 L-L1 / L-L2。</p>
+        <p class="mini-note">说明：蓝色高亮行为当前开关组合。点击面板翘板即可切换开关；勾选上方“内部触点透视”可在国标面板正面叠加查看内部触点。</p>
       `;
     } else {
       const cards = Object.entries(this.result.sockets).map(([id, s]) => `
@@ -828,7 +840,7 @@ export class Simulator {
         <h4>快速上手</h4>
         <ul class="howto-list">
           <li><b>手动连线</b>：点击起点端子 → 点击终点端子；或按住端子拖拽到目标端子。</li>
-          <li><b>操作开关</b>：点击开关白色面板切换通断；点击配电箱内的断路器扳手可分/合闸。</li>
+          <li><b>操作开关</b>：点击 86 型面板大翘板切换通断（下方铭牌实时显示档位）；勾选“内部触点透视”可查看内部触点原理；点击断路器 C16 扳手可分/合闸。</li>
           <li><b>修改/删除导线</b>：点击导线选中后换色，或按 Delete / 双击导线删除。Ctrl+Z 撤销。</li>
           <li><b>安全试验</b>：故意把火线和零线短接，观察断路器自动跳闸与复位流程。</li>
         </ul>

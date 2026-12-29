@@ -27,8 +27,44 @@
       <radialGradient id="bulbOnGrad" cx="50%" cy="42%" r="60%">
         <stop offset="0%" stop-color="#fffef0"/>
         <stop offset="55%" stop-color="#ffee58"/>
-        <stop offset="100%" stop-color="#fbc02d"/>
+        <stop offset="100%" stop-color="#fbbf24"/>
       </radialGradient>
+      <radialGradient id="bulbOffGrad" cx="38%" cy="32%" r="72%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="70%" stop-color="#f1f5f9"/>
+        <stop offset="100%" stop-color="#dbe3ec"/>
+      </radialGradient>
+      <linearGradient id="panelFrameGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="60%" stop-color="#f8fafc"/>
+        <stop offset="100%" stop-color="#e6ebf2"/>
+      </linearGradient>
+      <linearGradient id="rockerOnGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="45%" stop-color="#f8fafc"/>
+        <stop offset="100%" stop-color="#cfd8e3"/>
+      </linearGradient>
+      <linearGradient id="rockerOffGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#cfd8e3"/>
+        <stop offset="45%" stop-color="#f8fafc"/>
+        <stop offset="100%" stop-color="#ffffff"/>
+      </linearGradient>
+      <linearGradient id="brassGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#f3d47a"/>
+        <stop offset="50%" stop-color="#d4af37"/>
+        <stop offset="100%" stop-color="#a87f1d"/>
+      </linearGradient>
+      <radialGradient id="screwGrad" cx="35%" cy="35%" r="70%">
+        <stop offset="0%" stop-color="#f8fafc"/>
+        <stop offset="60%" stop-color="#cbd5e1"/>
+        <stop offset="100%" stop-color="#94a3b8"/>
+      </radialGradient>
+      <linearGradient id="metalGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#94a3b8"/>
+        <stop offset="30%" stop-color="#e2e8f0"/>
+        <stop offset="65%" stop-color="#cbd5e1"/>
+        <stop offset="100%" stop-color="#94a3b8"/>
+      </linearGradient>
       <pattern id="gridPattern" width="28" height="28" patternUnits="userSpaceOnUse">
         <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#dfe7ee" stroke-width="1"/>
       </pattern>
@@ -106,6 +142,7 @@
         <div class="sim-main">
           <div class="sim-subbar">
             <div id="wire-color-bar" class="wire-color-bar"></div>
+            <label class="xray-toggle" title="在开关面板正面叠加显示内部触点通断原理"><input type="checkbox" id="chk-xray" /> 内部触点透视</label>
             <span class="canvas-hint-text">连线：点端子→点端子 或 拖拽连线 ｜ 双击删线</span>
           </div>
           <div id="canvas-host" class="canvas-host" data-testid="canvas"></div>
