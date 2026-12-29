@@ -31,9 +31,9 @@ export const COMPONENT_DEFS = {
     width: 130,
     height: 168,
     terminals: [
-      { key: 'L', dx: 84, dy: -50, label: 'L', color: COLORS.L, kind: 'L' },
-      { key: 'N', dx: 84, dy: 0, label: 'N', color: COLORS.N, kind: 'N' },
-      { key: 'PE', dx: 84, dy: 50, label: 'PE', color: COLORS.PE, kind: 'PE' },
+      { key: 'L', dx: -30, dy: 128, label: 'L', color: COLORS.L, kind: 'L' },
+      { key: 'N', dx: 0, dy: 128, label: 'N', color: COLORS.N, kind: 'N' },
+      { key: 'PE', dx: 30, dy: 128, label: 'PE', color: COLORS.PE, kind: 'PE' },
     ],
   },
   switch1: {
@@ -42,8 +42,8 @@ export const COMPONENT_DEFS = {
     width: 96,
     height: 96,
     terminals: [
-      { key: 'L', dx: -58, dy: 0, label: 'L', color: '#fb8c00', kind: 'switch' },
-      { key: 'L1', dx: 58, dy: 0, label: 'L1', color: '#fb8c00', kind: 'switch' },
+      { key: 'L', dx: -28, dy: 77, label: 'L', color: '#fb8c00', kind: 'switch' },
+      { key: 'L1', dx: 28, dy: 77, label: 'L1', color: '#fb8c00', kind: 'switch' },
     ],
   },
   switch2: {
@@ -52,9 +52,9 @@ export const COMPONENT_DEFS = {
     width: 96,
     height: 96,
     terminals: [
-      { key: 'L', dx: -68, dy: 0, label: 'L', color: '#fb8c00', kind: 'switch' },
-      { key: 'L1', dx: 68, dy: -34, label: 'L1', color: '#fb8c00', kind: 'switch' },
-      { key: 'L2', dx: 68, dy: 34, label: 'L2', color: '#fb8c00', kind: 'switch' },
+      { key: 'L', dx: -40, dy: 77, label: 'L', color: '#fb8c00', kind: 'switch' },
+      { key: 'L1', dx: 0, dy: 77, label: 'L1', color: '#fb8c00', kind: 'switch' },
+      { key: 'L2', dx: 40, dy: 77, label: 'L2', color: '#fb8c00', kind: 'switch' },
     ],
   },
   switchMulti: {
@@ -63,10 +63,10 @@ export const COMPONENT_DEFS = {
     width: 96,
     height: 96,
     terminals: [
-      { key: 'L1', dx: -74, dy: -34, label: 'L1', color: '#fb8c00', kind: 'switch' },
-      { key: 'L2', dx: -74, dy: 34, label: 'L2', color: '#fb8c00', kind: 'switch' },
-      { key: 'L11', dx: 74, dy: -34, label: 'L11', color: '#fb8c00', kind: 'switch' },
-      { key: 'L21', dx: 74, dy: 34, label: 'L21', color: '#fb8c00', kind: 'switch' },
+      { key: 'L1', dx: -45, dy: 77, label: 'L1', color: '#fb8c00', kind: 'switch' },
+      { key: 'L2', dx: -15, dy: 77, label: 'L2', color: '#fb8c00', kind: 'switch' },
+      { key: 'L11', dx: 15, dy: 77, label: 'L11', color: '#fb8c00', kind: 'switch' },
+      { key: 'L21', dx: 45, dy: 77, label: 'L21', color: '#fb8c00', kind: 'switch' },
     ],
   },
   switchDual: {
@@ -75,10 +75,10 @@ export const COMPONENT_DEFS = {
     width: 96,
     height: 96,
     terminals: [
-      { key: 'L1', dx: -78, dy: -28, label: 'L1', color: '#fb8c00', kind: 'switch' },
-      { key: 'L11', dx: 78, dy: -28, label: 'L11', color: '#fb8c00', kind: 'switch' },
-      { key: 'L2', dx: -78, dy: 28, label: 'L2', color: '#fb8c00', kind: 'switch' },
-      { key: 'L12', dx: 78, dy: 28, label: 'L12', color: '#fb8c00', kind: 'switch' },
+      { key: 'L1', dx: -45, dy: 77, label: 'L1', color: '#fb8c00', kind: 'switch' },
+      { key: 'L11', dx: -15, dy: 77, label: 'L11', color: '#fb8c00', kind: 'switch' },
+      { key: 'L2', dx: 15, dy: 77, label: 'L2', color: '#fb8c00', kind: 'switch' },
+      { key: 'L12', dx: 45, dy: 77, label: 'L12', color: '#fb8c00', kind: 'switch' },
     ],
   },
   rcd: {
@@ -87,10 +87,10 @@ export const COMPONENT_DEFS = {
     width: 130,
     height: 168,
     terminals: [
-      { key: 'Lin', dx: -72, dy: -28, label: 'L进', color: COLORS.L, kind: 'L' },
-      { key: 'Nin', dx: -72, dy: 28, label: 'N进', color: COLORS.N, kind: 'N' },
-      { key: 'Lout', dx: 72, dy: -28, label: 'L出', color: COLORS.L, kind: 'L' },
-      { key: 'Nout', dx: 72, dy: 28, label: 'N出', color: COLORS.N, kind: 'N' },
+      { key: 'Lin', dx: -45, dy: 113, label: 'L进', color: COLORS.L, kind: 'L' },
+      { key: 'Nin', dx: -15, dy: 113, label: 'N进', color: COLORS.N, kind: 'N' },
+      { key: 'Lout', dx: 15, dy: 113, label: 'L出', color: COLORS.L, kind: 'L' },
+      { key: 'Nout', dx: 45, dy: 113, label: 'N出', color: COLORS.N, kind: 'N' },
     ],
   },
   lamp: {
@@ -99,8 +99,8 @@ export const COMPONENT_DEFS = {
     width: 96,
     height: 108,
     terminals: [
-      { key: 'L', dx: -64, dy: 0, label: 'L', color: '#fb8c00', kind: 'lamp' },
-      { key: 'N', dx: 64, dy: 0, label: 'N', color: '#1e88e5', kind: 'lamp' },
+      { key: 'L', dx: -28, dy: 77, label: 'L', color: '#fb8c00', kind: 'lamp' },
+      { key: 'N', dx: 28, dy: 77, label: 'N', color: '#1e88e5', kind: 'lamp' },
     ],
   },
   socket: {
@@ -109,9 +109,9 @@ export const COMPONENT_DEFS = {
     width: 96,
     height: 96,
     terminals: [
-      { key: 'N', dx: -64, dy: -80, label: 'N', color: COLORS.N, kind: 'N' },
-      { key: 'L', dx: 64, dy: -80, label: 'L', color: COLORS.L, kind: 'L' },
-      { key: 'PE', dx: 0, dy: 80, label: 'PE⏚', color: COLORS.PE, kind: 'PE' },
+      { key: 'N', dx: -40, dy: 132, label: 'N', color: COLORS.N, kind: 'N' },
+      { key: 'PE', dx: 0, dy: 132, label: 'PE⏚', color: COLORS.PE, kind: 'PE' },
+      { key: 'L', dx: 40, dy: 132, label: 'L', color: COLORS.L, kind: 'L' },
     ],
   },
 };

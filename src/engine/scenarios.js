@@ -343,8 +343,8 @@ export const SCENARIOS = [
     components: [
       { id: 'power', type: 'power', x: 105, y: 280, label: '220V 电源', breaker: true, tripped: false },
       { id: 's1', type: 'switchDual', x: 420, y: 280, label: 'S1 双联', state: 3 },
-      { id: 'lamp1', type: 'lamp', x: 760, y: 195, label: 'EL1 灯1' },
-      { id: 'lamp2', type: 'lamp', x: 760, y: 365, label: 'EL2 灯2' },
+      { id: 'lamp1', type: 'lamp', x: 720, y: 280, label: 'EL1 灯1' },
+      { id: 'lamp2', type: 'lamp', x: 960, y: 280, label: 'EL2 灯2' },
     ],
     preset: [
       { from: 'power:L', to: 's1:L1', color: COLORS.L, colorName: '红色火线', desc: '电源 L → S1 的 L1', why: '火线先进入双联开关第一组的公共端 L1。' },
@@ -409,7 +409,7 @@ export const SCENARIOS = [
     components: [
       { id: 'power', type: 'power', x: 100, y: 280, label: '220V 电源', breaker: true, tripped: false },
       { id: 's1', type: 'switch1', x: 385, y: 280, label: 'S1 灯开关', state: 1 },
-      { id: 'c1', type: 'socket', x: 650, y: 255, label: '五孔插座', loadOn: true, leakOn: false },
+      { id: 'c1', type: 'socket', x: 650, y: 280, label: '五孔插座', loadOn: true, leakOn: false },
       { id: 'lamp', type: 'lamp', x: 955, y: 280, label: 'EL 照明灯' },
     ],
     preset: [
@@ -477,9 +477,9 @@ export const SCENARIOS = [
     ],
     components: [
       { id: 'power', type: 'power', x: 115, y: 280, label: '220V 电源', breaker: true, tripped: false },
-      { id: 'c1', type: 'socket', x: 405, y: 265, label: '插座 1', loadOn: true },
-      { id: 'c2', type: 'socket', x: 690, y: 265, label: '插座 2', loadOn: true },
-      { id: 'c3', type: 'socket', x: 975, y: 265, label: '插座 3', loadOn: true },
+      { id: 'c1', type: 'socket', x: 405, y: 280, label: '插座 1', loadOn: true },
+      { id: 'c2', type: 'socket', x: 690, y: 280, label: '插座 2', loadOn: true },
+      { id: 'c3', type: 'socket', x: 975, y: 280, label: '插座 3', loadOn: true },
     ],
     preset: [
       { from: 'power:L', to: 'c1:L', color: COLORS.L, colorName: '红色火线', desc: '电源 L → 插座1 L', why: '火线干线先接到插座 1 的 L 接线端。' },
@@ -548,8 +548,8 @@ export const SCENARIOS = [
     components: [
       { id: 'power', type: 'power', x: 95, y: 280, label: '220V 电源', breaker: true, tripped: false },
       { id: 'rcd', type: 'rcd', x: 350, y: 280, label: 'Q1 漏电保护器', state: 1, tripped: false, ratingMA: 30 },
-      { id: 'c1', type: 'socket', x: 650, y: 255, label: '插座 1', loadOn: true, leakOn: false },
-      { id: 'c2', type: 'socket', x: 940, y: 255, label: '插座 2', loadOn: true, leakOn: false },
+      { id: 'c1', type: 'socket', x: 650, y: 280, label: '插座 1', loadOn: true, leakOn: false },
+      { id: 'c2', type: 'socket', x: 940, y: 280, label: '插座 2', loadOn: true, leakOn: false },
     ],
     preset: [
       { from: 'power:L', to: 'rcd:Lin', color: COLORS.L, colorName: '红色火线', desc: '电源 L → 漏保 L进', why: '火线接漏电保护器的进线端 L进，漏保才能检测并切断火线电流。' },

@@ -15,6 +15,7 @@ import {
 } from '../src/engine/wiring.js';
 import {
   TRUNK,
+  BRANCH_TOP_GAP,
   railX,
   trunkingBranches,
   computeWireRoutes,
@@ -161,7 +162,7 @@ describe('导线颜色规范与线色验收', () => {
 });
 
 describe('线槽与导线沿线槽敷设几何', () => {
-  test('主线槽位于画布底部且所有线道都落在槽体内部', () => {
+  test('主线槽位于画布底部且主线槽 / 落线槽的所有线道都落在槽体内部', () => {
     assert.ok(TRUNK.y > 440, '主线槽应位于画布下方');
     assert.ok(TRUNK.y + TRUNK.h <= 520, '主线槽不应超出画布底部');
     assert.ok(TRUNK.x1 >= 0 && TRUNK.x2 <= 1120);
@@ -169,22 +170,45 @@ describe('线槽与导线沿线槽敷设几何', () => {
     for (const off of TRUNK.laneOffsets) {
       assert.ok(Math.abs(off) + 1.3 < half, '主线槽线道超出槽体');
     }
-    for (const off of TRUNK.branchLaneOffsets) {
-      assert.ok(Math.abs(off) + 1.3 < TRUNK.branchW / 2, '分支槽线道超出槽体');
+    for (const off of TRUNK.dropLaneOffsets) {
+      assert.ok(Math.abs(off) + 1.3 < TRUNK.branchW / 2, '落线槽线道超出槽体');
+    }
+    // 主线槽线道之间保留间隔，避免完全重叠
+    const sorted = [...TRUNK.laneOffsets].sort((a, b) => a - b);
+    for (let i = 1; i < sorted.length; i++) assert.ok(sorted[i] - sorted[i - 1] >= 2, '主线槽线道间距过小');
+  });
+
+  test('所有器件的接线端子统一位于器件底部同一横排，多端子器件等距、左右对称排布', () => {
+    for (const sc of SCENARIOS) {
+      for (const comp of sc.components) {
+        const terms = COMPONENT_DEFS[comp.type].terminals;
+        const ys = new Set(terms.map((t) => t.dy));
+        assert.equal(ys.size, 1, `${sc.id} ${comp.id} 的端子不在同一横排`);
+        const dy = terms[0].dy;
+        assert.ok(dy > 48, `${comp.type} 端子应位于面板下方（底部）`);
+        const xs = terms.map((t) => t.dx).sort((a, b) => a - b);
+        for (let i = 1; i < xs.length; i++) {
+          assert.ok(xs[i] - xs[i - 1] >= 26, `${comp.type} 相邻端子间距过小（标签会重叠）`);
+        }
+        assert.ok(Math.abs(xs[0] + xs[xs.length - 1]) < 0.01, `${comp.type} 端子排应左右对称`);
+        // 端子铜块（半宽 10.5）之间不能相互重叠
+        for (let i = 1; i < xs.length; i++) {
+          assert.ok(xs[i] - xs[i - 1] > 21, `${comp.type} 端子铜块重叠`);
+        }
+      }
     }
   });
 
-  test('五孔插座 N 走左侧分支槽、L 与 PE 走右侧分支槽，其余器件走中轴', () => {
-    const socket = { id: 'c1', type: 'socket', x: 650, y: 255 };
-    assert.equal(railX(socket, 'N'), 650 - 64);
-    assert.equal(railX(socket, 'L'), 650 + 64);
-    assert.equal(railX(socket, 'PE'), 650 + 64);
-    const sw = { id: 's1', type: 'switch2', x: 390, y: 280 };
-    assert.equal(railX(sw, 'L'), 390);
-    assert.equal(railX(sw, 'L1'), 390);
+  test('四端子器件端子顺序符合接线逻辑：中途开关进出分组、双联左右分组、漏保进出线分组', () => {
+    const keysOf = (type) => COMPONENT_DEFS[type].terminals.map((t) => `${t.key}:${t.dx}`);
+    assert.deepEqual(keysOf('switchMulti'), ['L1:-45', 'L2:-15', 'L11:15', 'L21:45']);
+    assert.deepEqual(keysOf('switchDual'), ['L1:-45', 'L11:-15', 'L2:15', 'L12:45']);
+    assert.deepEqual(keysOf('rcd'), ['Lin:-45', 'Nin:-15', 'Lout:15', 'Nout:45']);
+    assert.deepEqual(keysOf('switch2'), ['L:-40', 'L1:0', 'L2:40']);
+    assert.deepEqual(keysOf('socket'), ['N:-40', 'PE:0', 'L:40']);
   });
 
-  test('每个器件的每个端子都有竖直分支线槽，且分支从最高端子延伸到主线槽', () => {
+  test('每个端子正下方都有独立落线槽，直落主线槽中心线', () => {
     for (const sc of SCENARIOS) {
       const comps = structuredClone(sc.components);
       const branches = trunkingBranches(comps);
@@ -192,19 +216,21 @@ describe('线槽与导线沿线槽敷设几何', () => {
       for (const comp of comps) {
         for (const t of COMPONENT_DEFS[comp.type].terminals) {
           const rx = railX(comp, t.key);
+          assert.equal(rx, comp.x + t.dx, `${sc.id} ${comp.id}:${t.key} 落线槽应正对端子`);
           const branch = byX.get(rx);
-          assert.ok(branch, `${sc.id} 缺少 ${comp.id}:${t.key} 的分支线槽`);
-          assert.ok(branch.y1 <= comp.y + t.dy + 0.001, `${sc.id} 分支槽起点低于端子`);
+          assert.ok(branch, `${sc.id} 缺少 ${comp.id}:${t.key} 的落线槽`);
+          assert.ok(Math.abs(branch.y1 - (comp.y + t.dy + BRANCH_TOP_GAP)) < 0.001, '落线槽应从端子正下方开始');
           assert.equal(branch.y2, TRUNK.centerY);
+          assert.ok(branch.y1 < TRUNK.y, '落线槽应在主线槽上方');
         }
       }
       for (let i = 1; i < branches.length; i++) {
-        assert.ok(branches[i].x > branches[i - 1].x, '分支槽应按横坐标合并排序');
+        assert.ok(branches[i].x > branches[i - 1].x, '落线槽应按横坐标合并排序');
       }
     }
   });
 
-  test('八个场景标准导线均生成沿线槽的正交路径，端点落在端子上且在画布范围内', () => {
+  test('八个场景标准导线路径为“端子垂直落下 → 主线槽水平 → 垂直升到目标端子”的正交线且不越界', () => {
     for (const sc of SCENARIOS) {
       const comps = structuredClone(sc.components);
       const wires = presetWires(sc);
@@ -220,11 +246,15 @@ describe('线槽与导线沿线槽敷设几何', () => {
         const t1 = findTerminal(c1, ka);
         const t2 = findTerminal(c2, kb);
         const p = route.points;
-        assert.ok(p.length >= 4, `${sc.id} 路径顶点过少`);
-        assert.equal(p[0].x, c1.x + t1.dx);
+        assert.equal(p.length, 4, `${sc.id} 沿线槽路径应为 4 个顶点（垂直-水平-垂直）`);
+        // 起止点落在端子上（同一端子多根导线时允许 ±5px 的落线偏移）
         assert.equal(p[0].y, c1.y + t1.dy);
-        assert.equal(p[p.length - 1].x, c2.x + t2.dx);
         assert.equal(p[p.length - 1].y, c2.y + t2.dy);
+        assert.ok(Math.abs(p[0].x - (c1.x + t1.dx)) <= 5, `${sc.id} 起点未对准端子`);
+        assert.ok(Math.abs(p[p.length - 1].x - (c2.x + t2.dx)) <= 5, `${sc.id} 终点未对准端子`);
+        // 第一段与最后一段必须竖直（导线垂直落槽）
+        assert.ok(Math.abs(p[0].x - p[1].x) < 0.01, `${sc.id} 导线应从端子垂直落下`);
+        assert.ok(Math.abs(p[p.length - 1].x - p[p.length - 2].x) < 0.01, `${sc.id} 导线应垂直升到端子`);
         for (let i = 1; i < p.length; i++) {
           const a = p[i - 1];
           const b = p[i];
@@ -233,12 +263,11 @@ describe('线槽与导线沿线槽敷设几何', () => {
           assert.ok(horizontal || vertical, `${sc.id} 路径存在斜线段`);
           for (const q of [a, b]) {
             assert.ok(q.x >= 0 && q.x <= 1120, `${sc.id} 路径超出画布横向范围`);
-            assert.ok(q.y >= -34 && q.y <= 520, `${sc.id} 路径超出画布纵向范围`);
+            assert.ok(q.y >= 60 && q.y <= 520, `${sc.id} 路径超出画布纵向范围`);
           }
         }
         // 路径必须经过主线槽内部
-        const inTrunk = p.filter((q) => q.y > TRUNK.y && q.y < TRUNK.y + TRUNK.h);
-        assert.ok(inTrunk.length >= 2, `${sc.id} 导线未经过主线槽`);
+        assert.ok(p[1].y > TRUNK.y && p[1].y < TRUNK.y + TRUNK.h, `${sc.id} 导线未经过主线槽`);
         assert.match(route.d, /^M /);
         assert.ok(route.d.includes('Q'), '路径应带圆角');
         assert.ok(!route.d.includes('C'), '沿线槽路径不应使用贝塞尔曲线');
@@ -247,27 +276,29 @@ describe('线槽与导线沿线槽敷设几何', () => {
     }
   });
 
-  test('同一分支槽内的多根导线分配不同线道，不会完全重叠', () => {
+  test('同一端子上的多根导线分配不同落线偏移，不会完全重叠', () => {
+    // 双联场景：power:L → s1:L1 与 s1:L1 → s1:L2 都接在 s1:L1 端子上
     const comps = structuredClone(getScenario('dualGang').components);
     const wires = presetWires(getScenario('dualGang'));
     const routes = computeWireRoutes(comps, wires);
-    // s1:L1 → s1:L2 的两端都在双联开关中轴分支槽上
-    const loop = routes.get(wires[1].id);
-    const verticalXs = new Set();
-    const p = loop.points;
-    for (let i = 1; i < p.length; i++) {
-      if (Math.abs(p[i].x - p[i - 1].x) < 0.01) verticalXs.add(Math.round(p[i].x * 10) / 10);
-    }
-    assert.ok(verticalXs.size >= 2, '同一分支槽去程与回程应使用不同线道');
-    // power:L → s1:L1 与 s1:L1 → s1:L2 在双联开关中轴分支槽（x=420）上各自占用不同线道
     const s1 = comps.find((c) => c.id === 's1');
-    const first = routes.get(wires[0].id).points;
-    const firstRailXs = first
-      .filter((q, i) => i > 0 && Math.abs(q.x - first[i - 1].x) < 0.01 && Math.abs(q.y - first[i - 1].y) > 1)
-      .map((q) => Math.round(q.x * 10) / 10)
-      .filter((x) => Math.abs(x - s1.x) < 8);
-    assert.equal(firstRailXs.length, 1, '火线进入双联开关分支槽应只有一条竖直段');
-    assert.ok(!verticalXs.has(firstRailXs[0]), '不同导线在同一分支槽内不应共用同一条线道');
+    const l1 = findTerminal(s1, 'L1');
+    const tx = s1.x + l1.dx;
+    const dropXs = [];
+    for (const w of wires) {
+      const p = routes.get(w.id).points;
+      if (w.from === 's1:L1') dropXs.push(p[0].x);
+      if (w.to === 's1:L1') dropXs.push(p[p.length - 1].x);
+    }
+    assert.equal(dropXs.length, 2);
+    assert.ok(Math.abs(dropXs[0] - dropXs[1]) > 3, '同一端子的两根导线落线应错开');
+    assert.ok(dropXs.some((x) => Math.abs(x - tx) < 0.01), '第一根导线应落在端子正中');
+    // switchSocket 场景：power:L 同时接 s1:L 与 c1:L
+    const sc2 = structuredClone(getScenario('switchSocket').components);
+    const r2 = computeWireRoutes(sc2, presetWires(getScenario('switchSocket')));
+    const xs2 = [...r2.values()].filter((r) => Math.abs(r.points[0].y - (128 + 280)) < 0.01 && Math.abs(r.points[0].x - (100 - 30)) <= 5).map((r) => r.points[0].x);
+    assert.equal(xs2.length, 2);
+    assert.ok(Math.abs(xs2[0] - xs2[1]) > 3, '同一端子的两根火线落线应错开');
   });
 
   test('非法 / 未知端子导线不会生成路径，也不会抛错', () => {

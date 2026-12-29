@@ -190,9 +190,10 @@ export class Simulator {
     const svg = this.host.querySelector('svg');
     if (!svg) return { x: 0, y: 0 };
     const r = svg.getBoundingClientRect();
+    const [vx, vy, vw, vh] = (svg.getAttribute('viewBox') || '0 0 1120 560').split(/\s+/).map(Number);
     return {
-      x: ((clientX - r.left) / r.width) * 1120,
-      y: ((clientY - r.top) / r.height) * 560,
+      x: vx + ((clientX - r.left) / r.width) * vw,
+      y: vy + ((clientY - r.top) / r.height) * vh,
     };
   }
 

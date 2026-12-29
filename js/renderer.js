@@ -67,6 +67,11 @@ function compStateTag(y, text, bg = '#eff6ff', color = '#1d4ed8') {
     <text x="0" y="${y + 14}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${color}">${escapeHtml(text)}</text>`;
 }
 
+// 底部端子排的分组虚线（双联左右两组、中途开关进出两组、漏保进出线两组）
+function terminalDivider() {
+  return `<line x1="0" y1="50" x2="0" y2="89" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="3 3" pointer-events="none"/>`;
+}
+
 // 开关内部触点透视图（xray 模式开启时叠加显示）
 function xrayOverlay(type, state) {
   let inner = '';
@@ -151,7 +156,7 @@ function renderSwitch1(comp, opts) {
       ${gb86Frame()}
       ${gbRocker(on, comp, opts.interactive)}
       ${opts.xray ? xrayOverlay('switch1', comp.state) : ''}
-      ${compStateTag(56, `${comp.label || 'S1'} · ${on ? '闭合 ON' : '断开 OFF'}`, on ? '#fff7ed' : '#f8fafc', on ? '#c2410c' : '#64748b')}
+      ${compStateTag(-78, `${comp.label || 'S1'} · ${on ? '闭合 ON' : '断开 OFF'}`, on ? '#fff7ed' : '#f8fafc', on ? '#c2410c' : '#64748b')}
     </g>`;
 }
 
@@ -162,7 +167,7 @@ function renderSwitch2(comp, opts) {
       ${gb86Frame()}
       ${gbRocker(s1, comp, opts.interactive)}
       ${opts.xray ? xrayOverlay('switch2', comp.state) : ''}
-      ${compStateTag(56, `${comp.label || 'K1'} · L↔${s1 ? 'L2' : 'L1'}`, s1 ? '#faf5ff' : '#eff6ff', s1 ? '#7e22ce' : '#1d4ed8')}
+      ${compStateTag(-78, `${comp.label || 'K1'} · L↔${s1 ? 'L2' : 'L1'}`, s1 ? '#faf5ff' : '#eff6ff', s1 ? '#7e22ce' : '#1d4ed8')}
     </g>`;
 }
 
@@ -173,7 +178,8 @@ function renderSwitchMulti(comp, opts) {
       ${gb86Frame()}
       ${gbRocker(cross, comp, opts.interactive)}
       ${opts.xray ? xrayOverlay('switchMulti', comp.state) : ''}
-      ${compStateTag(56, `${comp.label || 'K3'} · ${cross ? '交叉位' : '直通位'}`, cross ? '#fdf4ff' : '#fff7ed', cross ? '#a21caf' : '#c2410c')}
+      ${terminalDivider()}
+      ${compStateTag(-78, `${comp.label || 'K3'} · ${cross ? '交叉位' : '直通位'}`, cross ? '#fdf4ff' : '#fff7ed', cross ? '#a21caf' : '#c2410c')}
     </g>`;
 }
 
@@ -187,7 +193,8 @@ function renderSwitchDual(comp, opts) {
       ${gbRocker(left, comp, opts.interactive, { x: -18, scale: 0.46, gang: 0, compact: true })}
       ${gbRocker(right, comp, opts.interactive, { x: 18, scale: 0.46, gang: 1, compact: true })}
       ${opts.xray ? xrayOverlay('switchDual', comp.state) : ''}
-      ${compStateTag(56, tag, left || right ? '#fff7ed' : '#f8fafc', left || right ? '#c2410c' : '#64748b')}
+      ${terminalDivider()}
+      ${compStateTag(-78, tag, left || right ? '#fff7ed' : '#f8fafc', left || right ? '#c2410c' : '#64748b')}
     </g>`;
 }
 
@@ -238,6 +245,7 @@ function renderRcd(comp, result, opts) {
       <circle cx="-34" cy="57.5" r="3.6" fill="${statusColor}"/>
       <text x="4" y="61" text-anchor="middle" font-size="9.2" font-weight="700" fill="${statusColor}">${statusText}</text>
       <text x="0" y="79" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9" font-weight="700" fill="${comp.tripped ? '#dc2626' : closed ? '#15803d' : '#64748b'}">${residualText}</text>
+      ${terminalDivider()}
     </g>`;
 }
 
@@ -258,9 +266,7 @@ function renderLamp(comp, result) {
       <rect x="-12" y="23" width="24" height="23" rx="2" fill="url(#metalGrad)" stroke="#64748b" stroke-width="1"/>
       <path d="M-12 28 Q0 31 12 28 M-12 33 Q0 36 12 33 M-12 38 Q0 41 12 38 M-12 43 Q0 46 12 43" fill="none" stroke="#64748b" stroke-width="1.4"/>
       <ellipse cx="0" cy="46" rx="7" ry="3" fill="#334155"/>
-      <line x1="-64" y1="0" x2="-12" y2="32" stroke="#64748b" stroke-width="2" stroke-dasharray="3 3"/>
-      <line x1="64" y1="0" x2="12" y2="32" stroke="#64748b" stroke-width="2" stroke-dasharray="3 3"/>
-      ${compStateTag(60, `${stateText} · ${Math.round(st.voltage)}V`, st.lit ? '#fff7ed' : '#f8fafc', stateColor)}
+      ${compStateTag(-78, `${stateText} · ${Math.round(st.voltage)}V`, st.lit ? '#fff7ed' : '#f8fafc', stateColor)}
     </g>`;
 }
 
@@ -269,15 +275,11 @@ function renderSocket(comp, result, opts) {
     voltage: 0, powered: false, grounded: false, polarityOk: true, loadOn: comp.loadOn, leakOn: comp.leakOn, powerW: 0,
   };
   const cursor = opts.interactive ? 'cursor:pointer' : '';
-  // 插座内部透光小灯（模拟通电指示灯，仅用辅助小绿点置于底部铭牌）
+  // 底部 2×2 控制区：数显 | 状态 / 负载 | 漏电（位于面板下方、底部接线端子上方）
+  const statusShort = st.leakOn ? '漏电故障' : !st.polarityOk ? '火零反接' : !st.grounded ? '地线未接' : st.powered ? '已接地' : '未供电';
   const statusColor = st.leakOn || !st.polarityOk || !st.grounded ? '#dc2626' : st.powered ? '#16a34a' : '#64748b';
-  const statusText = st.leakOn
-    ? '⚡ 漏电故障'
-    : !st.polarityOk
-      ? '⚠ 火零反接'
-      : !st.grounded
-        ? '⚠ 地线未接'
-        : `${Math.round(st.voltage)}V · ${st.grounded ? '已接地' : ''}`;
+  const statusBg = st.leakOn || !st.polarityOk || !st.grounded ? '#fef2f2' : st.powered ? '#f0fdf4' : '#f1f5f9';
+  const statusBorder = st.leakOn || !st.polarityOk || !st.grounded ? '#fca5a5' : st.powered ? '#86efac' : '#cbd5e1';
   const displayColor = st.leakOn ? '#f87171' : st.powered && st.polarityOk ? '#4ade80' : '#fbbf24';
   const slotBevel = (x, y, w, h) => `<rect x="${x - 1.4}" y="${y - 1.4}" width="${w + 2.8}" height="${h + 2.8}" rx="1.6" fill="#cbd5e1"/>`;
   return `
@@ -298,21 +300,22 @@ function renderSocket(comp, result, opts) {
       <line x1="-6" y1="18" x2="-15" y2="31" stroke="#1f2937" stroke-width="4.4" stroke-linecap="butt"/>
       <line x1="6" y1="18" x2="15" y2="31" stroke="#1f2937" stroke-width="4.4" stroke-linecap="butt"/>
       <text x="10" y="9" font-size="9" font-weight="800" fill="#64748b">⏚</text>
-      <!-- 数显与负载控制（放在底部 PE 接线柱下方，避开接线空间） -->
-      <rect x="-38" y="99" width="76" height="22" rx="5" fill="#1e293b"/>
-      <circle cx="-27" cy="110" r="3.5" fill="${statusColor}"/>
-      <text x="5" y="114" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="700" fill="${displayColor}">${Math.round(st.voltage)}V</text>
+      <!-- 2×2 控制区：数显 | 状态；负载开关 | 漏电故障（位于面板下方、底部接线端子上方） -->
+      <rect x="-46" y="54" width="44" height="22" rx="5" fill="#1e293b"/>
+      <circle cx="-39" cy="65" r="3.2" fill="${statusColor}"/>
+      <text x="-19" y="69.5" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="11.5" font-weight="700" fill="${displayColor}">${Math.round(st.voltage)}V</text>
+      <rect x="2" y="54" width="44" height="22" rx="5" fill="${statusBg}" stroke="${statusBorder}"/>
+      <text x="24" y="69" text-anchor="middle" font-size="8.8" font-weight="700" fill="${statusColor}">${statusShort}</text>
       <g data-action="load" data-comp="${comp.id}" style="${cursor}" class="${opts.interactive ? 'action-target' : ''}">
-        <rect x="-46" y="126" width="92" height="22" rx="11" fill="${st.loadOn ? '#dcfce7' : '#f1f5f9'}" stroke="${st.loadOn ? '#86efac' : '#cbd5e1'}"/>
-        <text x="0" y="141" text-anchor="middle" font-size="10" font-weight="700" fill="${st.loadOn ? '#15803d' : '#64748b'}">负载: ${st.loadOn ? '开' : '关'}${st.loadOn && st.powerW ? ` · ${st.powerW}W` : ''}</text>
-        <title>模拟在该插座上插接/断开电器负载</title>
+        <rect x="-46" y="80" width="44" height="22" rx="11" fill="${st.loadOn ? '#dcfce7' : '#f1f5f9'}" stroke="${st.loadOn ? '#86efac' : '#cbd5e1'}"/>
+        <text x="-24" y="94.5" text-anchor="middle" font-size="9" font-weight="700" fill="${st.loadOn ? '#15803d' : '#64748b'}">负载 ${st.loadOn ? '开' : '关'}</text>
+        <title>模拟在该插座上插接/断开电器负载${st.loadOn && st.powerW ? `（当前约 ${st.powerW}W）` : ''}</title>
       </g>
       <g data-action="leak" data-comp="${comp.id}" style="${cursor}" class="${opts.interactive ? 'action-target' : ''}">
-        <rect x="-46" y="152" width="92" height="20" rx="10" fill="${st.leakOn ? '#fee2e2' : '#f8fafc'}" stroke="${st.leakOn ? '#fca5a5' : '#cbd5e1'}"/>
-        <text x="0" y="166" text-anchor="middle" font-size="9.5" font-weight="700" fill="${st.leakOn ? '#b91c1c' : '#64748b'}">漏电故障: ${st.leakOn ? '开' : '关'}</text>
+        <rect x="2" y="80" width="44" height="22" rx="11" fill="${st.leakOn ? '#fee2e2' : '#f8fafc'}" stroke="${st.leakOn ? '#fca5a5' : '#cbd5e1'}"/>
+        <text x="24" y="94.5" text-anchor="middle" font-size="9" font-weight="700" fill="${st.leakOn ? '#b91c1c' : '#64748b'}">漏电 ${st.leakOn ? '开' : '关'}</text>
         <title>模拟电器绝缘损坏漏电：插座 L 经约 2.2kΩ 漏电电阻向 PE 泄放约 100mA 电流</title>
       </g>
-      <text x="0" y="189" text-anchor="middle" font-size="10.5" font-weight="700" fill="${statusColor}">${statusText}</text>
     </g>`;
 }
 
@@ -333,7 +336,7 @@ function renderRoughInBox(comp) {
       <text x="0" y="-6" text-anchor="middle" font-size="12" font-weight="800" fill="#e2e8f0">${title}</text>
       <text x="0" y="11" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fbbf24">面板未安装</text>
       <text x="0" y="25" text-anchor="middle" font-size="8.5" fill="#e2e8f0">预留线头待接线</text>
-      ${compStateTag(56, `${comp.label || comp.id} · 底盒`, '#f1f5f9', '#475569')}
+      ${compStateTag(-78, `${comp.label || comp.id} · 底盒`, '#f1f5f9', '#475569')}
     </g>`;
 }
 
@@ -534,15 +537,14 @@ export function renderCircuitSVG(components, wires, result, options = {}) {
     }
   }
 
-  const capH = opts.caption ? 34 : 0;
-  const vb = opts.viewBox || `0 ${-capH} 1120 560`;
+  const vb = opts.viewBox || '0 88 1120 448';
   const vbParts = vb.split(/\s+/).map(Number);
   const [vx, vy, vw, vh] = vbParts;
-  const capY = opts.viewBox ? vy + 26 : -10;
+  const capY = vy + 26;
   const bg = opts.trunking
     ? `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="url(#wallGrad)"/>
     <line x1="${vx}" y1="${TRUNK.y + TRUNK.h + 6}" x2="${vx + vw}" y2="${TRUNK.y + TRUNK.h + 6}" stroke="#d7dfe8" stroke-width="1" opacity="0.7"/>
-    <text x="${TRUNK.x1 + 2}" y="${TRUNK.y + TRUNK.h + 22}" font-size="9.5" font-weight="700" fill="#8796a8">PVC 线槽 · 导线沿槽敷设（红=火线 蓝=零线 黄绿=PE 黄=控制线 绿=联络线）</text>`
+    <text x="${TRUNK.x1 + 2}" y="${TRUNK.y + TRUNK.h + 18}" font-size="9.5" font-weight="700" fill="#8796a8">PVC 线槽 · 导线沿槽敷设（红=火线 蓝=零线 黄绿=PE 黄=控制线 绿=联络线）</text>`
     : `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="#f7fafc"/>
     <rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="url(#gridPattern)"/>`;
   const trunkBase = opts.trunking ? trunkBaseLayer(components) : '';
