@@ -1,0 +1,228 @@
+{
+  "generatedAt": "2026-12-29T03:24:44.770Z",
+  "unit": {
+    "total": 26,
+    "passed": 26,
+    "failed": 0,
+    "suites": [
+      {
+        "name": "引擎基础与一灯单控",
+        "cases": [
+          {
+            "name": "标准接线：开关闭合时灯亮且两端电压为 220V",
+            "durationMs": 11.577,
+            "pass": true
+          },
+          {
+            "name": "标准接线：开关断开时灯灭",
+            "durationMs": 0.99,
+            "pass": true
+          },
+          {
+            "name": "断路器分闸后灯泡熄灭",
+            "durationMs": 1.6219999999999999,
+            "pass": true
+          },
+          {
+            "name": "缺少零线回路时灯不亮",
+            "durationMs": 1.637,
+            "pass": true
+          },
+          {
+            "name": "开关接零线：功能上虽能开关灯，但断开时触发“控零不控火”安全警告",
+            "durationMs": 1.239,
+            "pass": true
+          }
+        ]
+      },
+      {
+        "name": "断路器短路保护与自动跳闸",
+        "cases": [
+          {
+            "name": "火线与零线直连触发短路标志",
+            "durationMs": 0.79,
+            "pass": true
+          },
+          {
+            "name": "evaluateWithProtection 自动将跳闸断路器断开并清除输出电压",
+            "durationMs": 1.889,
+            "pass": true
+          },
+          {
+            "name": "火线对保护地 PE 短路同样触发跳闸",
+            "durationMs": 1.285,
+            "pass": true
+          }
+        ]
+      },
+      {
+        "name": "一灯双控逻辑验证",
+        "cases": [
+          {
+            "name": "标准接线的 4 组真值表满足完美双控逻辑（2 亮 2 灭，任意单键翻转灯态）",
+            "durationMs": 2.154,
+            "pass": true
+          },
+          {
+            "name": "交叉联络线接法（L1-L2, L2-L1）同样满足完美双控逻辑",
+            "durationMs": 1.506,
+            "pass": true
+          },
+          {
+            "name": "漏接一根联络线时双控失效",
+            "durationMs": 1.898,
+            "pass": true
+          },
+          {
+            "name": "火线误接到 K1 的 L1 而非公共端 L 时双控失效",
+            "durationMs": 0.794,
+            "pass": true
+          },
+          {
+            "name": "顺序点击 K1、K2 各两次，灯状态依次翻转并回到初始态",
+            "durationMs": 2.222,
+            "pass": true
+          }
+        ]
+      },
+      {
+        "name": "一灯三控逻辑验证",
+        "cases": [
+          {
+            "name": "标准接线的 8 组真值表满足完美三控逻辑（4 亮 4 灭，任意单键翻转灯态）",
+            "durationMs": 2.9299999999999997,
+            "pass": true
+          },
+          {
+            "name": "中途开关第二组联络线错接到同一端导致三控失效",
+            "durationMs": 1.445,
+            "pass": true
+          },
+          {
+            "name": "缺少零线时无论 8 种开关组合如何均不亮且无短路",
+            "durationMs": 1.48,
+            "pass": true
+          }
+        ]
+      },
+      {
+        "name": "一条线三个插座（并联）",
+        "cases": [
+          {
+            "name": "标准并联：三个插座均为 220V、极性正确、可靠接地且无警告",
+            "durationMs": 0.718,
+            "pass": true
+          },
+          {
+            "name": "插座负载独立：关闭插座 2 负载，插座 1 和插座 3 仍正常供电",
+            "durationMs": 0.45899999999999996,
+            "pass": true
+          },
+          {
+            "name": "错误串联三个插座：每个插座仅分得约 73V（220/3），无法正常工作",
+            "durationMs": 0.67,
+            "pass": true
+          },
+          {
+            "name": "插座火零接反：电压虽为 220V，但报极性接反警告",
+            "durationMs": 0.522,
+            "pass": true
+          },
+          {
+            "name": "插座未接地线 PE：正常供电但提示接地缺失警告",
+            "durationMs": 0.47600000000000003,
+            "pass": true
+          }
+        ]
+      },
+      {
+        "name": "场景配置与鲁棒性",
+        "cases": [
+          {
+            "name": "场景 single 预设导线引用的端子全部合法",
+            "durationMs": 0.539,
+            "pass": true
+          },
+          {
+            "name": "场景 double 预设导线引用的端子全部合法",
+            "durationMs": 0.163,
+            "pass": true
+          },
+          {
+            "name": "场景 triple 预设导线引用的端子全部合法",
+            "durationMs": 0.41800000000000004,
+            "pass": true
+          },
+          {
+            "name": "场景 sockets 预设导线引用的端子全部合法",
+            "durationMs": 0.20900000000000002,
+            "pass": true
+          },
+          {
+            "name": "自环导线与重复导线不会导致死循环或崩溃",
+            "durationMs": 0.458,
+            "pass": true
+          }
+        ]
+      }
+    ],
+    "durationMs": 549
+  },
+  "e2e": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "cases": [
+      {
+        "name": "首页加载并展示 4 个电路场景卡片与实时预览图",
+        "pass": true,
+        "durationMs": 97
+      },
+      {
+        "name": "一灯单控：点击接线柱手动连线并拨动开关控制灯泡",
+        "pass": true,
+        "durationMs": 1889
+      },
+      {
+        "name": "一灯双控：拖拽连线方式完成 5 根导线并验证 4 态真值表",
+        "pass": true,
+        "durationMs": 1600
+      },
+      {
+        "name": "一灯三控：8 态真值表高亮当前行且中途开关可翻转灯态",
+        "pass": true,
+        "durationMs": 143
+      },
+      {
+        "name": "分步接线教程：目标端子高亮、手动连线自动打勾并推进步骤",
+        "pass": true,
+        "durationMs": 458
+      },
+      {
+        "name": "一条线三个插座：并联检测、短接自动跳闸、Delete 删线并合闸复位",
+        "pass": true,
+        "durationMs": 449
+      },
+      {
+        "name": "三个插座串联误接时电压分压约为 73V 并在界面告警",
+        "pass": true,
+        "durationMs": 252
+      },
+      {
+        "name": "图文教程与详细文档页完整渲染（原理图/实物接线图/表格）",
+        "pass": true,
+        "durationMs": 358
+      },
+      {
+        "name": "测试报告页浏览器实时自检全部通过",
+        "pass": true,
+        "durationMs": 434
+      },
+      {
+        "name": "全流程运行无未捕获 JS 异常",
+        "pass": true,
+        "durationMs": 1
+      }
+    ]
+  }
+}

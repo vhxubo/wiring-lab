@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>电工仿真实验室 WiringLab — 一灯单控 / 双控 / 三控 / 三插座在线接线仿真</title>
+  <meta name="description" content="支持手动连线的家庭电路在线仿真网站：一灯单控、一灯双控、一灯三控（中途开关）、一条线三个插座并联，含交互式分步教程、电路原理图、详细文档与自动化测试。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='28' r='20' fill='%23ffd54f' stroke='%23f57c00' stroke-width='4'/%3E%3Crect x='22' y='46' width='20' height='12' rx='3' fill='%23607d8b'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- 全局共享 SVG 渐变/滤镜定义（置于可见性独立的顶层节点，避免隐藏页面内 defs 引用失效） -->
+  <svg width="0" height="0" style="position:absolute;left:-9999px;top:-9999px" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="cardShadow" x="-20%" y="-20%" width="140%" height="150%">
+        <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#1a237e" flood-opacity="0.14"/>
+      </filter>
+      <filter id="glowFilter" x="-40%" y="-40%" width="180%" height="180%">
+        <feGaussianBlur stdDeviation="3" result="blur"/>
+        <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+      <radialGradient id="lampGlow">
+        <stop offset="0%" stop-color="#ffd54f" stop-opacity="0.95"/>
+        <stop offset="40%" stop-color="#ffca28" stop-opacity="0.5"/>
+        <stop offset="100%" stop-color="#fff59d" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="bulbOnGrad" cx="50%" cy="42%" r="60%">
+        <stop offset="0%" stop-color="#fffef0"/>
+        <stop offset="55%" stop-color="#ffee58"/>
+        <stop offset="100%" stop-color="#fbc02d"/>
+      </radialGradient>
+      <pattern id="gridPattern" width="28" height="28" patternUnits="userSpaceOnUse">
+        <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#dfe7ee" stroke-width="1"/>
+      </pattern>
+    </defs>
+  </svg>
+  <header class="site-header">
+    <a href="#home" class="brand">
+      <span class="brand-logo">⚡</span>
+      <span>电工仿真实验室 <small>WiringLab</small></span>
+    </a>
+    <nav class="top-nav" id="top-nav">
+      <a href="#home" data-route="home">首页</a>
+      <a href="#sim" data-route="sim">仿真模拟</a>
+      <a href="#tutorials" data-route="tutorials">接线教程</a>
+      <a href="#docs" data-route="docs">详细文档</a>
+      <a href="#tests" data-route="tests">测试报告</a>
+    </nav>
+    <a class="gh-link" href="https://github.com/vhxubo/wiring-lab" target="_blank" rel="noopener">GitHub ↗</a>
+  </header>
+
+  <main class="site-main">
+    <!-- 首页 -->
+    <section id="page-home" class="page">
+      <div class="hero">
+        <div class="hero-text">
+          <div class="hero-tag">纯浏览器实时物理求解 · 支持自由手动连线 · 分步实训教学</div>
+          <h1>在线学会家庭照明与插座接线</h1>
+          <p>覆盖<b>一灯单控、一灯双控、一灯三控（中途开关）</b>与<b>一条线三个插座并联</b>四大经典电路。亲手在画布上连接火线、零线与地线，实时观察灯光明灭、真值表与短路跳闸保护。</p>
+          <div class="hero-actions">
+            <a href="#sim" class="btn btn-primary btn-lg">进入仿真模拟 →</a>
+            <a href="#tutorials" class="btn btn-lg">查看图文接线教程</a>
+            <a href="#docs" class="btn btn-lg">阅读详细文档</a>
+          </div>
+          <div class="hero-metrics">
+            <div><strong>4</strong><span>核心电路场景</span></div>
+            <div><strong>26+</strong><span>单元逻辑测试</span></div>
+            <div><strong>8 态</strong><span>三控真值表全验算</span></div>
+            <div><strong>零依赖</strong><span>纯前端物理引擎</span></div>
+          </div>
+        </div>
+        <div class="hero-preview" id="home-hero-preview"></div>
+      </div>
+
+      <div class="safety-strip">
+        ⚠ <strong>安全提示：</strong>本仿真仅供学习交流。真实 220V 市电极其危险，实操作业必须断电并由专业电工执行；开关务必接火线，插座遵循“左零右火上接地”。
+      </div>
+
+      <h2 class="section-title">选择电路场景开始模拟</h2>
+      <div class="home-cards" id="home-cards"></div>
+
+      <div class="feature-grid">
+        <div class="feature-item"><h3>✍️ 全自由手动连线</h3><p>点击-点击或拖拽接线柱连线，支持导线改色、选中删除、双击删线、撤销与本地自动存档。电路通断完全由物理网络实时计算，而非写死动画。</p></div>
+        <div class="feature-item"><h3>🛡️ 真实故障与安全模拟</h3><p>火线零线短接会触发断路器自动跳闸，排除故障后需手动合闸复位；自动识别“开关控零线”触电隐患、插座火零反接与地线缺失。</p></div>
+        <div class="feature-item"><h3>📋 真值表自动判分</h3><p>枚举所有开关状态组合（单控 2 组、双控 4 组、三控 8 组），实时检验您的接线是否满足“任意一个开关都能翻转灯态”的控制逻辑。</p></div>
+        <div class="feature-item"><h3>📚 完整教学闭环</h3><p>包含分步引导接线教程、标准电气符号原理图、1:1 实物接线图、常见故障排查表、详细原理文档与自动化测试报告。</p></div>
+      </div>
+    </section>
+
+    <!-- 仿真工作台 -->
+    <section id="page-sim" class="page">
+      <div class="sim-topbar">
+        <div id="scenario-tabs" class="scenario-tabs"></div>
+        <div class="sim-actions">
+          <button id="btn-tutorial" class="btn btn-primary">📘 分步接线教程</button>
+          <button id="btn-auto-wire" class="btn" title="自动连接标准答案">⚡ 一键标准接线</button>
+          <button id="btn-clear-wires" class="btn">🧹 清空导线</button>
+          <button id="btn-undo" class="btn">↩ 撤销</button>
+          <button id="btn-reset" class="btn">↺ 重置场景</button>
+          <button id="btn-export" class="btn" title="导出当前接线为 JSON">导出</button>
+          <label class="btn file-btn">导入<input type="file" id="file-import" accept="application/json,.json" hidden /></label>
+        </div>
+      </div>
+
+      <div class="sim-layout">
+        <div class="sim-main">
+          <div class="sim-subbar">
+            <div id="wire-color-bar" class="wire-color-bar"></div>
+            <span class="canvas-hint-text">连线：点端子→点端子 或 拖拽连线 ｜ 双击删线</span>
+          </div>
+          <div id="canvas-host" class="canvas-host" data-testid="canvas"></div>
+          <div id="wire-toolbar" class="wire-toolbar hidden"></div>
+          <div id="status-strip" class="status-strip"></div>
+          <div class="bottom-panels">
+            <div id="logic-panel" class="panel-card"></div>
+            <div id="diag-panel" class="panel-card"></div>
+          </div>
+        </div>
+        <aside id="side-panel" class="sim-side"></aside>
+      </div>
+    </section>
+
+    <!-- 教程页 -->
+    <section id="page-tutorials" class="page">
+      <div class="page-intro">
+        <h1>家庭电路接线图文教程</h1>
+        <p>每个场景均提供：电路原理图、分步接线说明、与仿真器 1:1 对应的实物接线图、原理规范与故障排查表。建议先看教程理解原理，再点右上角按钮进入仿真器跟着练。</p>
+      </div>
+      <div class="tut-anchor-nav">
+        <a href="#tut-single" class="anchor-link">一灯单控</a>
+        <a href="#tut-double" class="anchor-link">一灯双控</a>
+        <a href="#tut-triple" class="anchor-link">一灯三控</a>
+        <a href="#tut-sockets" class="anchor-link">一条线三个插座</a>
+      </div>
+      <div id="tutorials-list"></div>
+    </section>
+
+    <!-- 详细文档页 -->
+    <section id="page-docs" class="page">
+      <div class="docs-layout">
+        <aside class="docs-toc">
+          <strong>文档目录</strong>
+          <a href="#docs" data-doc-anchor="doc-safety">1. 安全须知</a>
+          <a href="#docs" data-doc-anchor="doc-basic">2. 电路与仿真原理</a>
+          <a href="#docs" data-doc-anchor="doc-symbols">3. 元器件端子对照</a>
+          <a href="#docs" data-doc-anchor="doc-circuits">4. 四大电路解析</a>
+          <a href="#docs" data-doc-anchor="doc-guide">5. 仿真器手册与实验</a>
+          <a href="#docs" data-doc-anchor="doc-test">6. 自动化测试说明</a>
+        </aside>
+        <div id="docs-content" class="docs-content"></div>
+      </div>
+    </section>
+
+    <!-- 测试报告页 -->
+    <section id="page-tests" class="page">
+      <div class="page-intro">
+        <h1>自动化仿真测试报告</h1>
+        <p>本项目通过两层自动化测试保证仿真结果准确与界面交互可靠：Node 单元测试验证电路物理求解与控制逻辑，Playwright E2E 测试在真实浏览器中验证手动连线等操作。</p>
+      </div>
+      <h3>CI 构建测试报告</h3>
+      <div id="ci-test-summary" class="stat-big-grid">加载中…</div>
+      <div id="ci-test-details"></div>
+
+      <div class="browser-test-panel mt-24">
+        <h3>浏览器实时自检</h3>
+        <p>无需刷新页面或安装环境，直接在当前浏览器内调用仿真引擎执行核心逻辑断言。</p>
+        <button id="btn-run-browser-tests" class="btn btn-primary">▶ 在浏览器中立即重跑核心逻辑测试</button>
+        <div id="browser-test-result" class="mt-16"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>电工仿真实验室 WiringLab · 开源教学项目 · 基于并查集与节点电压法的浏览器实时电路求解</p>
+    <p><a href="https://github.com/vhxubo/wiring-lab" target="_blank" rel="noopener">GitHub 仓库</a> · <a href="https://github.com/vhxubo/wiring-lab/actions" target="_blank" rel="noopener">部署与测试流水线</a></p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
