@@ -257,9 +257,12 @@ code {
 .truth-table th, .truth-table td, .mini-table th, .mini-table td { padding: 6px 9px; border-bottom: 1px solid #eef2f7; text-align: left; }
 .truth-table th, .mini-table th { background: #f8fafc; color: #475569; font-weight: 700; font-size: 12.5px; }
 .truth-table tr.current-row td { background: #dbeafe; font-weight: 700; color: #1e3a8a; }
+.truth-scroll { max-height: 345px; overflow-y: auto; border: 1px solid #eef2f7; border-radius: 8px; }
+.truth-scroll .truth-table th { position: sticky; top: 0; z-index: 1; box-shadow: inset 0 -1px 0 #e2e8f0; }
+.truth-scroll .truth-table td, .truth-scroll .truth-table th { white-space: nowrap; }
 .mini-note { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
 
-.socket-verify-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.socket-verify-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .socket-verify-card { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; }
 .socket-verify-card.good { background: #f0fdf4; border-color: #bbf7d0; }
 .socket-verify-card.bad { background: #fff7ed; border-color: #fed7aa; }
@@ -375,7 +378,7 @@ code {
 .doc-section h3 { margin: 16px 0 8px; font-size: 16.5px; }
 .doc-section p { font-size: 14.5px; }
 .doc-ul, .doc-ol { font-size: 14px; }
-.doc-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 12px; }
+.doc-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 12px; }
 .doc-mini-card { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
 .doc-mini-card h4 { margin: 0 0 6px; font-size: 14.5px; }
 .doc-mini-card p { margin: 0; font-size: 13px; color: #475569; }

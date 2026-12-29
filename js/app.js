@@ -52,7 +52,7 @@ function renderHome() {
     const comps = structuredClone(s.components);
     const wires = presetWires(s);
     const res = solveCircuit(comps, wires);
-    const miniSvg = renderCircuitSVG(comps, wires, res, { interactive: false, viewBox: '20 128 1080 325' });
+    const miniSvg = renderCircuitSVG(comps, wires, res, { interactive: false, viewBox: '20 125 1080 350' });
     return `
       <article class="home-card">
         <div class="home-card-head"><h3>${s.title}</h3><span class="badge-soft">${s.badge}</span></div>

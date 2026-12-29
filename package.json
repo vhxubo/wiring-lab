@@ -1,7 +1,7 @@
 {
   "name": "wiring-lab",
   "version": "1.0.0",
-  "description": "一灯单控、一灯双控、一灯三控、一条线三插座在线电路仿真与模拟平台",
+  "description": "家庭电路在线接线仿真与教学平台：单控/双控/三控/四控、双联开关、一开五孔、三插座并联与 30mA 漏电保护",
   "type": "module",
   "scripts": {
     "start": "node scripts/serve.mjs",

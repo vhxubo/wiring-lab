@@ -3,13 +3,14 @@ import {
   WIRE_PALETTE,
   evaluateWithProtection,
   analyzeSwitchLogic,
-  solveCircuit,
+  getSwitchBit,
 } from '../src/engine/circuit.js';
 import { SCENARIOS, getScenario, presetWires, makeWire } from '../src/engine/scenarios.js';
 import { renderCircuitSVG, wirePathD, escapeHtml } from './renderer.js';
 
 function stateCellLabel(type, st) {
   if (type === 'switch1') return st ? '闭合 ON' : '断开 OFF';
+  if (type === 'switchDual') return st ? '闭合 ON' : '断开 OFF';
   if (type === 'switch2') return st ? 'L↔L2' : 'L↔L1';
   return st ? '交叉位' : '直通位';
 }
@@ -110,6 +111,8 @@ export class Simulator {
     this.result = result;
     if (result.trippedNow) {
       this.toast('⚡ 短路跳闸！断路器已自动断开，请检查闪烁红线');
+    } else if (result.rcdTrippedNow) {
+      this.toast('⚡ 漏电保护器跳闸！剩余电流超过 30mA，已切断下游供电，请先排除漏电故障');
     }
     // 如果断路器已跳闸（短路仍存在），保留短路端子以便闪烁提示
     if (this.result.tripped) {
@@ -153,9 +156,14 @@ export class Simulator {
       const t = COMPONENT_DEFS[c.type].terminals.find((x) => x.key === tk);
       if (!t) return '';
       if (t.kind === 'PE') return 'PE';
+      if (c.type === 'rcd') return tk.startsWith('L') ? 'L' : 'N';
       if ((c.type === 'power' || c.type === 'socket') && tk === 'N') return 'N';
       if (c.type === 'lamp' && tk === 'N') return 'N';
-      if (c.type === 'power' && tk === 'L') return 'L';
+      if ((c.type === 'power' || c.type === 'socket') && tk === 'L') return 'L';
+      if (c.type === 'switchDual') {
+        // L1/L2 为两组公共端（火线色），L11/L12 为出线触点
+        return tk === 'L1' || tk === 'L2' ? 'switchL' : 'contact';
+      }
       if (c.type.startsWith('switch') && (tk === 'L' || tk === 'L1' || tk === 'L2')) {
         // 公共端 L 保持火线色，触点端连线用黄色系
         return tk === 'L' ? 'switchL' : 'contact';
@@ -166,6 +174,7 @@ export class Simulator {
     const b = kindOf(toId);
     if (a === 'PE' || b === 'PE') return '#8bc34a';
     if (a === 'N' || b === 'N') return '#1e88e5';
+    if (a === 'L' && b === 'L') return '#e53935';
     if ((a === 'L' && b === 'switchL') || (b === 'L' && a === 'switchL')) return '#e53935';
     return '#fbc02d';
   }
@@ -223,8 +232,8 @@ export class Simulator {
     this.pushHistory();
     const sc = getScenario(this.scenarioId);
     this.wires = presetWires(sc);
-    // 确保断路器合闸
-    this.components = this.components.map((c) => (c.type === 'power' ? { ...c, breaker: true, tripped: false } : c));
+    // 恢复标准初始状态：断路器合闸、漏保合闸、无漏电故障
+    this.components = structuredClone(sc.components);
     this.selectedWireId = null;
     this.pendingTerm = null;
     this.afterTopologyChange();
@@ -251,9 +260,21 @@ export class Simulator {
     this.renderAll();
   }
 
-  toggleComponent(id) {
+  toggleComponent(id, gang = null) {
     const c = this.components.find((x) => x.id === id);
     if (!c) return;
+    if (c.type === 'rcd') {
+      if (c.tripped) {
+        this.resetRcd(id);
+        return;
+      }
+      this.pushHistory();
+      c.state = c.state ? 0 : 1;
+      this.evaluate();
+      this.save();
+      this.renderAll();
+      return;
+    }
     this.pushHistory();
     if (c.type === 'power') {
       if (c.tripped) {
@@ -263,10 +284,85 @@ export class Simulator {
       c.breaker = !c.breaker;
     } else if (c.type === 'socket') {
       c.loadOn = !c.loadOn;
+    } else if (c.type === 'switchDual') {
+      // 双联开关：gang=0 切换左键（bit0），gang=1 切换右键（bit1）
+      if (gang === null || gang === undefined) c.state = (~c.state) & 3;
+      else c.state ^= 1 << gang;
     } else if (c.type.startsWith('switch')) {
       c.state = c.state ^ 1;
     }
     this.evaluate();
+    this.save();
+    this.renderAll();
+  }
+
+  toggleSocketLeak(id) {
+    const c = this.components.find((x) => x.id === id);
+    if (!c || c.type !== 'socket') return;
+    this.pushHistory();
+    c.leakOn = !c.leakOn;
+    this.evaluate();
+    if (c.leakOn && !this.result.rcdTrippedNow) {
+      const rcds = Object.values(this.result.rcds || {});
+      if (!rcds.length) this.toast('已模拟电器漏电故障：当前回路没有漏电保护器，外壳将带危险电压！');
+      else if (rcds.every((r) => !r.closed)) this.toast('已模拟电器漏电故障：漏电保护器处于分闸状态，不会动作，请立即断电排查！');
+    }
+    this.save();
+    this.renderAll();
+  }
+
+  resetRcd(id) {
+    const c = this.components.find((x) => x.id === id && x.type === 'rcd');
+    if (!c) return;
+    this.pushHistory();
+    this.components = this.components.map((x) =>
+      x.id === id ? { ...x, state: 1, tripped: false, tripCurrentMA: null, testTripped: false } : x
+    );
+    this.evaluate();
+    if (this.result.rcdTrippedNow) {
+      this.toast('复位失败：漏电故障仍在！请先关闭插座上的“漏电故障”开关再合闸');
+    } else {
+      this.toast('漏电保护器已合闸供电');
+    }
+    this.save();
+    this.renderAll();
+  }
+
+  clearLeaksAndReset() {
+    this.pushHistory();
+    this.components = this.components.map((c) => {
+      if (c.type === 'socket') return { ...c, leakOn: false };
+      if (c.type === 'rcd') return { ...c, state: 1, tripped: false, tripCurrentMA: null, testTripped: false };
+      return c;
+    });
+    this.evaluate();
+    this.toast('已清除漏电故障，漏电保护器重新合闸供电');
+    this.save();
+    this.renderAll();
+  }
+
+  testRcd(id) {
+    const c = this.components.find((x) => x.id === id && x.type === 'rcd');
+    if (!c) return;
+    if (c.tripped) {
+      this.toast('漏保已处于跳闸状态，请先合闸复位后再做 T 测试');
+      return;
+    }
+    if (c.state !== 1) {
+      this.toast('漏保处于分闸状态，请先合上漏保手柄再按 T 测试');
+      return;
+    }
+    const live = (this.result.voltages?.[`${id}:Lin`] || 0) > 180;
+    if (!live) {
+      this.toast('漏保进线端无电（断路器分闸或进线未接好），T 测试无效');
+      return;
+    }
+    this.pushHistory();
+    this.components = this.components.map((x) =>
+      x.id === id ? { ...x, state: 0, tripped: true, tripCurrentMA: null, testTripped: true } : x
+    );
+    this.evaluate();
+    this.toast('T 测试成功：模拟 30mA 剩余电流，漏电保护器正常跳闸');
     this.save();
     this.renderAll();
   }
@@ -337,7 +433,17 @@ export class Simulator {
       const actionEl = e.target.closest('[data-action]');
       if (actionEl) {
         e.preventDefault();
-        this.toggleComponent(actionEl.dataset.comp);
+        const action = actionEl.dataset.action;
+        if (action === 'leak') {
+          this.toggleSocketLeak(actionEl.dataset.comp);
+          return;
+        }
+        if (action === 'rcd-test') {
+          this.testRcd(actionEl.dataset.comp);
+          return;
+        }
+        const gang = actionEl.dataset.gang;
+        this.toggleComponent(actionEl.dataset.comp, gang === undefined ? null : Number(gang));
         return;
       }
       // 点击空白取消选中与待连状态
@@ -440,6 +546,9 @@ export class Simulator {
     document.getElementById('diag-panel').addEventListener('click', (e) => {
       if (e.target.closest('#btn-reset-breaker')) this.resetBreaker();
       if (e.target.closest('#btn-del-short')) this.removeShortWires();
+      const rcdBtn = e.target.closest('#btn-reset-rcd');
+      if (rcdBtn) this.resetRcd(rcdBtn.dataset.rcd);
+      if (e.target.closest('#btn-clear-leak')) this.clearLeaksAndReset();
     });
 
     document.getElementById('side-panel').addEventListener('click', (e) => {
@@ -532,14 +641,14 @@ export class Simulator {
 
   /* ---------------- 教程模式 ---------------- */
   startTutorial(resetConnections = true) {
+    const sc = getScenario(this.scenarioId);
     if (resetConnections) {
       this.pushHistory();
       this.wires = [];
       this.selectedWireId = null;
       this.pendingTerm = null;
-      this.components = this.components.map((c) =>
-        c.type === 'power' ? { ...c, breaker: true, tripped: false } : { ...c }
-      );
+      // 回到场景标准初始状态（断路器/漏保合闸、无漏电故障、开关处于初始档位）
+      this.components = structuredClone(sc.components);
     }
     this.tutorial = { active: true, focusStep: 0 };
     this.evaluate();
@@ -578,22 +687,41 @@ export class Simulator {
   }
 
   autoVerifyLoop() {
-    // 自动依次切换每个开关并恢复，验证所有位置都能开关灯
-    const switches = this.components.filter((c) => c.type.startsWith('switch'));
-    const before = solveCircuit(this.components, this.wires).lamps;
-    let okAll = true;
-    const details = [];
-    for (const sw of switches) {
-      const flipped = this.components.map((c) => (c.id === sw.id ? { ...c, state: c.state ^ 1 } : c));
-      const after = solveCircuit(flipped, this.wires).lamps;
-      let changed = false;
-      for (const k of Object.keys(before)) {
-        if (after[k].lit !== before[k].lit) changed = true;
-      }
-      if (!changed) okAll = false;
-      details.push(`${sw.label || sw.id}: ${changed ? '有效翻转 ✓' : '无效 ✗'}`);
+    const sc = getScenario(this.scenarioId);
+    const logic = analyzeSwitchLogic(this.components, this.wires, sc.logic || {});
+    if (logic) {
+      const lampSummary = logic.lamps.map((l) => `${l.label}：${logic.rows.filter((r) => r.lamps[l.id]).length}/${logic.rows.length} 行亮`).join('，');
+      const modeSummary = sc.logic?.socketsAlwaysOn?.length
+        ? '，插座保持常通 220V'
+        : sc.logic?.mode === 'independent'
+          ? '，各路灯独立受控'
+          : '，任意开关均可翻转灯态';
+      this.toast(logic.perfectControl
+        ? `逻辑验证通过：${lampSummary}${modeSummary}`
+        : `逻辑验证未通过：${lampSummary}，请检查公共端、联络线或插座常火线`);
+      return;
     }
-    this.toast(okAll ? `逻辑验证通过：${details.join('；')}` : `存在无效开关：${details.join('；')}（请检查联络线）`);
+    // 无灯场景（插座/漏保）：逐项检查插座供电、极性、接地与漏保状态
+    const socks = Object.values(this.result.sockets || {});
+    const rcds = Object.entries(this.result.rcds || {});
+    const sockOk = socks.length > 0 && socks.every((s) => s.powered && s.grounded && s.polarityOk && !s.leakOn);
+    const rcdOk = rcds.every(([, r]) => r.closed && r.residualMA <= r.ratingMA);
+    if (sockOk && rcdOk) {
+      this.toast(`验证通过：${socks.length} 个插座均为 220V、极性正确且可靠接地${rcds.length ? '，漏保合闸正常' : ''}`);
+    } else {
+      const issues = [];
+      socks.forEach((s) => {
+        if (!s.powered) issues.push(`${s.label}未正常供电`);
+        if (!s.grounded) issues.push(`${s.label}未接地`);
+        if (!s.polarityOk) issues.push(`${s.label}火零接反`);
+        if (s.leakOn) issues.push(`${s.label}存在漏电故障`);
+      });
+      rcds.forEach(([, r]) => {
+        if (r.tripped) issues.push(`${r.label}已跳闸`);
+        else if (!r.closed) issues.push(`${r.label}已分闸`);
+      });
+      this.toast(`验证未通过：${issues.join('；') || '请检查接线'}`);
+    }
   }
 
   /* ---------------- 渲染 ---------------- */
@@ -672,6 +800,7 @@ export class Simulator {
 
   renderStatusAndPanels() {
     this.renderWireToolbar();
+    const sc = getScenario(this.scenarioId);
 
     // 顶部状态条
     const strip = document.getElementById('status-strip');
@@ -681,47 +810,80 @@ export class Simulator {
       return `<span class="stat-chip ${l.lit ? 'ok' : l.dim ? 'warn' : ''}" id="lamp-status">${l.lit ? '💡 灯泡：亮' : '○ 灯泡：灭'} (${Math.round(l.voltage)}V)</span>`;
     }).join('');
     const socketText = Object.entries(this.result.sockets).map(([id, s]) => `
-      <span class="stat-chip ${s.polarityOk && s.grounded && s.powered ? 'ok' : s.powered ? 'warn' : ''}" data-socket-stat="${id}">
-        ${s.label}：${Math.round(s.voltage)}V ${s.grounded ? '已接地' : '⚠未接地'}${!s.polarityOk ? ' ⚠火零反' : ''}
+      <span class="stat-chip ${s.leakOn ? 'danger' : s.polarityOk && s.grounded && s.powered ? 'ok' : s.powered ? 'warn' : ''}" data-socket-stat="${id}">
+        ${s.label}：${Math.round(s.voltage)}V ${s.grounded ? '已接地' : '⚠未接地'}${!s.polarityOk ? ' ⚠火零反' : ''}${s.leakOn ? ' ⚡漏电' : ''}
       </span>`).join('');
+    const rcdText = Object.entries(this.result.rcds || {}).map(([id, r]) => {
+      const cls = r.tripped ? 'danger' : r.closed ? (r.residualMA > 0 ? 'warn' : 'ok') : 'warn';
+      let text;
+      if (r.tripped) {
+        text = `⚡ 漏保已跳闸${r.tripCurrentMA ? ` · 跳闸前 IΔ ${r.tripCurrentMA}mA` : r.testTripped ? ' · T 测试脱扣' : ''}`;
+      } else {
+        text = `${r.closed ? '● 漏保合闸' : '○ 漏保已分闸'} · IΔ ${Math.round(r.residualMA || 0)}mA`;
+      }
+      return `<span class="stat-chip ${cls}" data-rcd-stat="${id}">${text}</span>`;
+    }).join('');
     strip.innerHTML = `
       ${this.result.tripped ? `<span class="stat-chip danger" id="breaker-state">⚡ 断路器跳闸断电</span>` : this.result.breakerClosed ? `<span class="stat-chip ok">● 电源合闸正常</span>` : `<span class="stat-chip warn">○ 断路器已分闸</span>`}
-      ${lampText}${socketText}
+      ${rcdText}${lampText}${socketText}
       <span class="stat-chip">导线 ${this.wires.length} 根</span>
       <span class="stat-chip">总负载功率 ${totalPower}W</span>
     `;
 
-    // 左下面板：真值表 / 插座并联验证
+    // 左下面板：真值表 / 插座回路验证
     const logicPanel = document.getElementById('logic-panel');
     if (Object.keys(this.result.lamps).length > 0) {
-      if (!this.logicCache) this.logicCache = analyzeSwitchLogic(this.components, this.wires);
+      const logicOpts = sc.logic || {};
+      if (!this.logicCache) this.logicCache = analyzeSwitchLogic(this.components, this.wires, logicOpts);
       const logic = this.logicCache;
-      const curSwitches = logic.switches.map((s) => this.components.find((c) => c.id === s.id).state);
-      const curMask = curSwitches.reduce((acc, v, i) => acc | (v << i), 0);
+      // 当前开关位组合（双联开关按左右两位展开）
+      let curMask = 0;
+      logic.columns.forEach((col, i) => {
+        const comp = this.components.find((c) => c.id === col.switchId);
+        if (comp && getSwitchBit(comp, col.bit)) curMask |= 1 << i;
+      });
+      const verdictText = logic.perfectControl
+        ? (logicOpts.passText || '✓ 接线逻辑正确（任意开关可翻转灯态）')
+        : (logicOpts.failText || (logic.anyLit ? '✗ 多控逻辑异常（存在不能控制灯的组合）' : '✗ 灯泡在所有开关状态下均不亮'));
+      const noteText = logicOpts.note || '说明：蓝色高亮行为当前开关组合。点击面板翘板即可切换开关；勾选上方“内部触点透视”可在国标面板正面叠加查看内部触点。';
       logicPanel.innerHTML = `
         <div class="panel-head">
           <h3>控制逻辑与真值表</h3>
-          ${logic.perfectControl
-            ? `<span class="badge-pill pass" id="logic-verdict">✓ 接线逻辑正确（任意开关可翻转灯态）</span>`
-            : `<span class="badge-pill fail" id="logic-verdict">${logic.anyLit ? '✗ 多控逻辑异常（存在不能控制灯的组合）' : '✗ 灯泡在所有开关状态下均不亮'}</span>`}
+          <span class="badge-pill ${logic.perfectControl ? 'pass' : 'fail'}" id="logic-verdict">${escapeHtml(verdictText)}</span>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap truth-scroll">
           <table class="truth-table">
-            <thead><tr>${logic.switches.map((s) => `<th>${escapeHtml(s.label)}</th>`).join('')}<th>灯泡状态</th></tr></thead>
+            <thead><tr>
+              ${logic.columns.map((col) => `<th>${escapeHtml(col.label)}</th>`).join('')}
+              ${logic.lamps.map((l) => `<th>${escapeHtml(l.label)}</th>`).join('')}
+              ${logic.sockets.map((s) => `<th>${escapeHtml(s.label)}</th>`).join('')}
+            </tr></thead>
             <tbody id="truth-body">
               ${logic.rows.map((r) => `
                 <tr class="${r.mask === curMask ? 'current-row' : ''}" data-mask="${r.mask}">
-                  ${r.states.map((st, i) => `<td>${stateCellLabel(logic.switches[i].type, st)}</td>`).join('')}
-                  <td><strong style="color:${r.lampLit ? '#e65100' : '#78909c'}">${r.anyShort ? '短路跳闸' : r.lampLit ? '💡 亮' : '○ 灭'}</strong></td>
+                  ${r.bitStates.map((st, i) => `<td>${stateCellLabel(logic.columns[i].type, st)}</td>`).join('')}
+                  ${logic.lamps.map((l) => {
+                    const lit = r.lamps[l.id];
+                    const color = r.anyShort ? '#b91c1c' : lit ? '#e65100' : '#78909c';
+                    const txt = r.anyShort ? '短路跳闸' : lit ? '💡 亮' : '○ 灭';
+                    return `<td><strong style="color:${color}">${txt}</strong></td>`;
+                  }).join('')}
+                  ${logic.sockets.map((s) => {
+                    const st = r.sockets[s.id];
+                    if (r.anyShort) return `<td><strong style="color:#b91c1c">短路跳闸</strong></td>`;
+                    return `<td><strong style="color:${st?.powered ? '#15803d' : '#b45309'}">${st?.powered ? `⚡ 有电 ${Math.round(st.voltage)}V` : '○ 无电'}</strong></td>`;
+                  }).join('')}
                 </tr>`).join('')}
             </tbody>
           </table>
         </div>
-        <p class="mini-note">说明：蓝色高亮行为当前开关组合。点击面板翘板即可切换开关；勾选上方“内部触点透视”可在国标面板正面叠加查看内部触点。</p>
+        <p class="mini-note">${escapeHtml(noteText)}</p>
       `;
     } else {
-      const cards = Object.entries(this.result.sockets).map(([id, s]) => `
-        <div class="socket-verify-card ${s.powered && s.grounded && s.polarityOk ? 'good' : 'bad'}" data-socket-card="${id}">
+      const sockEntries = Object.entries(this.result.sockets);
+      const allGood = sockEntries.length > 0 && sockEntries.every(([, s]) => s.powered && s.grounded && s.polarityOk && !s.leakOn);
+      const cards = sockEntries.map(([id, s]) => `
+        <div class="socket-verify-card ${s.powered && s.grounded && s.polarityOk && !s.leakOn ? 'good' : 'bad'}" data-socket-card="${id}">
           <h4>${s.label}</h4>
           <div class="big-v">${Math.round(s.voltage)}<small>V</small></div>
           <ul>
@@ -729,12 +891,16 @@ export class Simulator {
             <li>接线极性：${s.polarityOk ? '✅ 正确' : '❌ 火零接反'}</li>
             <li>保护接地：${s.grounded ? '✅ PE 已连接' : '❌ PE 未接地'}</li>
             <li>负载开关：${s.loadOn ? '开' : '关'}</li>
+            <li>漏电故障：${s.leakOn ? (s.leakCurrentMA > 1 ? `⚡ 开（约 ${s.leakCurrentMA}mA）` : '⚡ 开（回路已断电）') : '✅ 关'}</li>
           </ul>
         </div>`).join('');
+      const panelTitle = sc.socketPanelTitle || '插座回路状态检测';
+      const passText = sc.socketPassText || '✓ 插座供电与接地正常';
+      const noteText = sc.socketNote || '提示：点击插座上的“负载开关”模拟插接电器，互不影响；点击“漏电故障”可模拟电器漏电。';
       logicPanel.innerHTML = `
-        <div class="panel-head"><h3>三个插座并联状态检测</h3><span class="badge-pill ${Object.values(this.result.sockets).every((s) => s.powered && s.grounded && s.polarityOk) ? 'pass' : 'fail'}" id="logic-verdict">${Object.values(this.result.sockets).every((s) => s.powered && s.grounded && s.polarityOk) ? '✓ 全部插座并联且接地正常' : '存在接线问题'}</span></div>
+        <div class="panel-head"><h3>${escapeHtml(panelTitle)}</h3><span class="badge-pill ${allGood ? 'pass' : 'fail'}" id="logic-verdict">${allGood ? escapeHtml(passText) : '存在接线或保护问题'}</span></div>
         <div class="socket-verify-grid">${cards}</div>
-        <p class="mini-note">提示：点击插座上的“负载开关”模拟插接电器，互不影响。可尝试串联接线观察分压（约 73V）。</p>
+        <p class="mini-note">${escapeHtml(noteText)}</p>
       `;
     }
 
@@ -751,13 +917,39 @@ export class Simulator {
         </div>
       </div>`;
     }
+    const rcdEntries = Object.entries(this.result.rcds || {});
+    for (const [id, r] of rcdEntries) {
+      if (!r.tripped) continue;
+      const reason = r.tripCurrentMA
+        ? `剩余电流约 ${r.tripCurrentMA}mA，超过 ${r.ratingMA}mA 动作阈值`
+        : r.testTripped
+          ? '由 T 测试按钮触发脱扣（模拟 30mA 剩余电流）'
+          : '保护器处于跳闸状态';
+      html += `<div class="alert-box danger" data-rcd-alert="${id}">
+        <strong>⚡ ${escapeHtml(r.label)} 已跳闸</strong>
+        <p>${reason}，下游火线与零线已同时切断。请先关闭插座上的“漏电故障”开关，再尝试合闸复位。</p>
+        <div class="btn-row">
+          <button class="btn btn-danger" id="btn-reset-rcd" data-rcd="${id}">尝试合闸复位</button>
+          <button class="btn" id="btn-clear-leak">清除漏电故障并复位</button>
+        </div>
+      </div>`;
+    }
+    for (const [id, r] of rcdEntries) {
+      if (!r.tripped && !r.closed) {
+        html += `<p class="diag-ok muted" data-rcd-off="${id}">○ ${escapeHtml(r.label)} 处于分闸状态，下游插座未供电；合上漏保手柄即可恢复。</p>`;
+      }
+    }
     const warns = this.result.warnings.filter((w) => !w.startsWith('⚡'));
     if (warns.length) {
       html += `<ul class="warn-list">${warns.map((w) => `<li>⚠ ${escapeHtml(w)}</li>`).join('')}</ul>`;
     }
-    if (!this.result.tripped && !warns.length) {
+    const anyTripped = this.result.tripped || rcdEntries.some(([, r]) => r.tripped);
+    if (!anyTripped && !warns.length) {
       if (this.wires.length === 0) {
         html += `<p class="diag-ok muted">画布尚未接线。点击任一接线柱再点击另一接线柱即可连线，或点击右上角“分步接线教程”。</p>`;
+      } else if (rcdEntries.length) {
+        const maxResidual = Math.max(0, ...rcdEntries.map(([, r]) => r.residualMA || 0));
+        html += `<p class="diag-ok">✅ 漏电保护器合闸正常，当前剩余电流约 ${maxResidual}mA（动作阈值 30mA），未发现漏电或短路隐患。</p>`;
       } else {
         html += `<p class="diag-ok">✅ 未发现短路或明显电气安全隐患。建议对照真值表测试开关组合。</p>`;
       }
@@ -787,9 +979,9 @@ export class Simulator {
           ${allDone ? `
             <div class="alert-box success">
               <strong>🎉 接线全部完成！</strong>
-              <p>现在请自由点击画布上的开关测试效果。若为多控场景，验证任意一个开关是否都能控制灯。</p>
+              <p>${escapeHtml(sc.doneText || '现在请自由点击画布上的开关测试效果。若为多控场景，验证任意一个开关是否都能控制灯。')}</p>
               <div class="btn-row">
-                <button class="btn btn-primary" id="btn-auto-verify">自动验证所有开关</button>
+                <button class="btn btn-primary" id="btn-auto-verify">自动验证接线逻辑</button>
               </div>
             </div>` : `
             <div class="step-focus-box" id="tutorial-step-info">

@@ -76,9 +76,9 @@ export async function runE2E({ headless = true, artifactsDir = null } = {}) {
     await page.mouse.up();
   };
 
-  await record('首页加载并展示 4 个电路场景卡片与实时预览图', async () => {
+  await record('首页加载并展示 8 个电路场景卡片与实时预览图', async () => {
     await page.goto(`${baseURL}/#home`, { waitUntil: 'networkidle' });
-    if ((await page.locator('.home-card').count()) !== 4) throw new Error('首页卡片数量不为 4');
+    if ((await page.locator('.home-card').count()) !== 8) throw new Error('首页卡片数量不为 8');
     if ((await page.locator('#home-hero-preview svg').count()) !== 1) throw new Error('缺少首页预览 SVG');
   });
 
@@ -137,6 +137,40 @@ export async function runE2E({ headless = true, artifactsDir = null } = {}) {
     if (lampBefore === lampAfter) throw new Error('点击中途开关 K3 后灯状态未翻转');
   });
 
+  await record('一灯四控：16 态真值表与中途开关联动翻转灯态', async () => {
+    await page.click('.sc-tab[data-scenario="fourWay"]');
+    await page.click('#btn-reset');
+    await page.click('#btn-auto-wire');
+    if ((await page.locator('#truth-body tr').count()) !== 16) throw new Error('四控真值表不是 16 行');
+    const verdict = await page.locator('#logic-verdict').textContent();
+    if (!verdict.includes('四控逻辑正确')) throw new Error(`四控逻辑判定异常: ${verdict}`);
+    const lampBefore = await page.evaluate(() => window.__wiringLab.simulator.result.lamps.lamp.lit);
+    await page.locator('#canvas-host [data-action="toggle"][data-comp="k4"]').click({ force: true });
+    const lampAfter = await page.evaluate(() => window.__wiringLab.simulator.result.lamps.lamp.lit);
+    if (lampBefore === lampAfter) throw new Error('点击第二个中途开关 K4 后灯状态未翻转');
+  });
+
+  await record('两开单控（双联）：左右翘板分别独立控制两盏灯', async () => {
+    await page.click('.sc-tab[data-scenario="dualGang"]');
+    await page.click('#btn-reset');
+    await page.click('#btn-auto-wire');
+    if ((await page.locator('#truth-body tr').count()) !== 4) throw new Error('双联真值表不是 4 行');
+    const verdict = await page.locator('#logic-verdict').textContent();
+    if (!verdict.includes('双联逻辑正确')) throw new Error(`双联逻辑判定异常: ${verdict}`);
+    const readLamps = () => page.evaluate(() => {
+      const r = window.__wiringLab.simulator.result.lamps;
+      return { l1: r.lamp1.lit, l2: r.lamp2.lit };
+    });
+    const before = await readLamps();
+    if (!before.l1 || !before.l2) throw new Error('双联标准接线初始应两灯全亮');
+    await page.locator('#canvas-host [data-action="toggle"][data-comp="s1"][data-gang="0"]').click({ force: true });
+    const afterLeft = await readLamps();
+    if (afterLeft.l1 !== false || afterLeft.l2 !== true) throw new Error(`左键应只关闭灯1: ${JSON.stringify(afterLeft)}`);
+    await page.locator('#canvas-host [data-action="toggle"][data-comp="s1"][data-gang="1"]').click({ force: true });
+    const afterRight = await readLamps();
+    if (afterRight.l1 !== false || afterRight.l2 !== false) throw new Error(`右键应只关闭灯2: ${JSON.stringify(afterRight)}`);
+  });
+
   await record('分步接线教程：目标端子高亮、手动连线自动打勾并推进步骤', async () => {
     await page.click('.sc-tab[data-scenario="double"]');
     await page.click('#btn-tutorial');
@@ -153,6 +187,22 @@ export async function runE2E({ headless = true, artifactsDir = null } = {}) {
     const txt2 = await page.locator('.tutorial-progress').textContent();
     if (!txt2.includes('2 / 5')) throw new Error(`教程第二步未完成: ${txt2}`);
     await page.click('#btn-exit-tutorial');
+  });
+
+  await record('一开五孔插座：开关控灯且插座保持常通 220V', async () => {
+    await page.click('.sc-tab[data-scenario="switchSocket"]');
+    await page.click('#btn-reset');
+    await page.click('#btn-auto-wire');
+    const verdict = await page.locator('#logic-verdict').textContent();
+    if (!verdict.includes('插座常通')) throw new Error(`一开五孔逻辑判定异常: ${verdict}`);
+    await page.locator('#canvas-host [data-action="toggle"][data-comp="s1"]').click({ force: true });
+    await page.waitForTimeout(60);
+    const state = await page.evaluate(() => {
+      const r = window.__wiringLab.simulator.result;
+      return { lamp: r.lamps.lamp.lit, socket: r.sockets.c1.powered, voltage: Math.round(r.sockets.c1.voltage) };
+    });
+    if (state.lamp !== false) throw new Error('关闭开关后灯应熄灭');
+    if (state.socket !== true || state.voltage !== 220) throw new Error(`灯灭时插座应保持 220V: ${JSON.stringify(state)}`);
   });
 
   await record('一条线三个插座：并联检测、短接自动跳闸、Delete 删线并合闸复位', async () => {
@@ -187,10 +237,41 @@ export async function runE2E({ headless = true, artifactsDir = null } = {}) {
     }
   });
 
+  await record('漏电保护插座回路：漏电跳闸、带故障复位失败、清除故障后复位与 T 测试', async () => {
+    await page.click('.sc-tab[data-scenario="rcd"]');
+    await page.click('#btn-reset');
+    await page.click('#btn-auto-wire');
+    if ((await page.locator('.socket-verify-card.good').count()) !== 2) throw new Error('初始应有 2 个正常插座');
+    // 模拟插座1 漏电 → 约 100mA 剩余电流使 30mA 漏保跳闸
+    await page.locator('#canvas-host [data-action="leak"][data-comp="c1"]').click({ force: true });
+    await page.waitForSelector('[data-rcd-alert="rcd"]');
+    if ((await page.locator('.socket-verify-card.good').count()) !== 0) throw new Error('漏保跳闸后插座不应正常供电');
+    const rcdState = await page.evaluate(() => window.__wiringLab.simulator.result.rcds.rcd);
+    if (!rcdState.tripped || rcdState.tripCurrentMA < 90) throw new Error(`漏保跳闸状态异常: ${JSON.stringify(rcdState)}`);
+
+    // 漏电故障未排除时复位 → 再次跳闸
+    await page.click('#btn-reset-rcd');
+    await page.waitForTimeout(80);
+    if ((await page.locator('[data-rcd-alert="rcd"]').count()) !== 1) throw new Error('漏电故障未排除时复位应再次跳闸');
+
+    // 清除漏电故障并复位 → 恢复 2 个正常插座
+    await page.click('#btn-clear-leak');
+    await page.waitForTimeout(80);
+    if ((await page.locator('.socket-verify-card.good').count()) !== 2) throw new Error('清除故障后未恢复 2 个正常插座');
+    if ((await page.locator('[data-rcd-alert="rcd"]').count()) !== 0) throw new Error('复位成功后仍显示跳闸告警');
+
+    // T 测试按钮：模拟 30mA 剩余电流，应正常脱扣
+    await page.locator('#canvas-host [data-action="rcd-test"][data-comp="rcd"]').click({ force: true });
+    await page.waitForSelector('[data-rcd-alert="rcd"]');
+    await page.click('#btn-reset-rcd');
+    await page.waitForTimeout(80);
+    if ((await page.locator('.socket-verify-card.good').count()) !== 2) throw new Error('T 测试后复位未恢复供电');
+  });
+
   await record('图文教程与详细文档页完整渲染（原理图/实物接线图/表格）', async () => {
     await page.goto(`${baseURL}/#tutorials`, { waitUntil: 'networkidle' });
-    if ((await page.locator('.tutorial-doc-card').count()) !== 4) throw new Error('教程卡片数量不为 4');
-    if ((await page.locator('.physical-svg-box svg').count()) !== 4) throw new Error('实物接线图 SVG 缺失');
+    if ((await page.locator('.tutorial-doc-card').count()) !== 8) throw new Error('教程卡片数量不为 8');
+    if ((await page.locator('.physical-svg-box svg').count()) !== 8) throw new Error('实物接线图 SVG 缺失');
     await page.goto(`${baseURL}/#docs`, { waitUntil: 'networkidle' });
     if ((await page.locator('.doc-section').count()) !== 6) throw new Error('文档章节不完整');
   });
@@ -198,7 +279,7 @@ export async function runE2E({ headless = true, artifactsDir = null } = {}) {
   await record('测试报告页浏览器实时自检全部通过', async () => {
     await page.goto(`${baseURL}/#tests`, { waitUntil: 'networkidle' });
     await page.click('#btn-run-browser-tests');
-    await page.waitForFunction(() => document.querySelector('#browser-test-result')?.textContent.includes('8 / 8 通过'));
+    await page.waitForFunction(() => document.querySelector('#browser-test-result')?.textContent.includes('12 / 12 通过'));
   });
 
   await record('全流程运行无未捕获 JS 异常', async () => {

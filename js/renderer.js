@@ -34,17 +34,19 @@ function gb86Frame(innerFill = '#fbfcfd') {
 }
 
 // 大翘板按键（透视梯形呈现 3D 按压倾斜、倒角阴影与橙色指示点）
-function gbRocker(stateOn, actionComp, interactive) {
+// opts: { x, scale, gang, compact } —— 供双联开关在同一 86 面板内并排绘制两个小翘板
+function gbRocker(stateOn, actionComp, interactive, opts = {}) {
+  const { x = 0, scale = 1, gang = null, compact = false } = opts;
   const cursor = interactive ? 'cursor:pointer' : '';
   const on = stateOn;
   const grad = on ? 'url(#rockerOnGrad)' : 'url(#rockerOffGrad)';
   // on：下端按下（下端内缩、底部形成深缝阴影）；off：上端按下（上端内缩、顶部深缝阴影）
   const pts = on ? '-32,-34 32,-34 28,33 -28,33' : '-28,-33 28,-33 32,34 -32,34';
-  const gapY = on ? 33 : -33;
   const ridgeY1 = on ? -20 : -8;
   const ridgeY2 = on ? 12 : 22;
+  const gangText = gang === null ? '' : `（${gang === 0 ? '左键' : '右键'}）`;
   return `
-    <g data-action="toggle" data-comp="${actionComp.id}" style="${cursor}" class="${interactive ? 'action-target' : ''}">
+    <g transform="translate(${x},0) scale(${scale})" data-action="toggle" data-comp="${actionComp.id}"${gang !== null ? ` data-gang="${gang}"` : ''} style="${cursor}" class="${interactive ? 'action-target' : ''}">
       <rect x="-35" y="-38" width="70" height="76" rx="6" fill="#cbd5e1" stroke="#b8c4d2" stroke-width="1.2"/>
       <!-- 深缝阴影表现按压一侧凹入 -->
       <path d="${on ? 'M-28 29 L28 29 L27 35 L-27 35 Z' : 'M-28 -29 L28 -29 L27 -35 L-27 -35 Z'}" fill="#64748b" opacity="0.55"/>
@@ -52,8 +54,8 @@ function gbRocker(stateOn, actionComp, interactive) {
       <!-- 翘板弧形高光折痕 -->
       <path d="M-26 ${ridgeY1} Q0 ${ridgeY2} 26 ${ridgeY1}" fill="none" stroke="${on ? '#ffffff' : '#b9c5d3'}" stroke-width="1.6" opacity="0.85"/>
       <circle cx="0" cy="${on ? -23 : 23}" r="3.4" fill="${on ? '#f97316' : '#cbd5e1'}" stroke="${on ? '#c2410c' : '#94a3b8'}" stroke-width="0.8"/>
-      <text x="0" y="${on ? 19 : -14}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#94a3b8">${on ? 'I' : 'O'}</text>
-      <title>点击翘板切换开关状态（当前${on ? '闭合/导通位' : '断开/另一档位'}）</title>
+      ${compact ? '' : `<text x="0" y="${on ? 19 : -14}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#94a3b8">${on ? 'I' : 'O'}</text>`}
+      <title>点击翘板切换开关状态${gangText}（当前${on ? '闭合/导通位' : '断开/另一档位'}）</title>
     </g>`;
 }
 
@@ -89,6 +91,16 @@ function xrayOverlay(type, state) {
       : active(-22, -16, 22, -16) + active(-22, 16, 22, 16) + idle(-22, -16, 22, 16) + idle(-22, 16, 22, -16);
     inner += `<circle cx="-22" cy="-16" r="2.5" fill="#334155"/><circle cx="-22" cy="16" r="2.5" fill="#334155"/>
       <circle cx="22" cy="-16" r="2.5" fill="#334155"/><circle cx="22" cy="16" r="2.5" fill="#334155"/>`;
+  } else if (type === 'switchDual') {
+    const one = (cx, on, label) => {
+      const tipY = on ? 0 : -11;
+      return `<line x1="${cx - 14}" y1="0" x2="${cx - 5}" y2="0" stroke="#475569" stroke-width="2"/>
+        <line x1="${cx + 5}" y1="0" x2="${cx + 14}" y2="0" stroke="#475569" stroke-width="2"/>
+        <circle cx="${cx - 5}" cy="0" r="2.2" fill="#1e293b"/><circle cx="${cx + 5}" cy="0" r="2.2" fill="#1e293b"/>
+        <line x1="${cx - 5}" y1="0" x2="${cx + 4}" y2="${tipY}" stroke="${on ? '#ea580c' : '#94a3b8'}" stroke-width="3" stroke-linecap="round"/>
+        <text x="${cx}" y="17" text-anchor="middle" font-size="7" font-weight="700" fill="#334155">${label}</text>`;
+    };
+    inner = one(-19, (state & 1) === 1, 'L1-L11') + one(19, ((state >> 1) & 1) === 1, 'L2-L12');
   }
   return `
     <g class="xray-layer" pointer-events="none">
@@ -164,6 +176,70 @@ function renderSwitchMulti(comp, opts) {
     </g>`;
 }
 
+function renderSwitchDual(comp, opts) {
+  const left = comp.state & 1;
+  const right = (comp.state >> 1) & 1;
+  const tag = `${comp.label || 'S1'} · 左${left ? '合' : '分'} 右${right ? '合' : '分'}`;
+  return `
+    <g class="comp-body">
+      ${gb86Frame()}
+      ${gbRocker(left, comp, opts.interactive, { x: -18, scale: 0.46, gang: 0, compact: true })}
+      ${gbRocker(right, comp, opts.interactive, { x: 18, scale: 0.46, gang: 1, compact: true })}
+      ${opts.xray ? xrayOverlay('switchDual', comp.state) : ''}
+      ${compStateTag(56, tag, left || right ? '#fff7ed' : '#f8fafc', left || right ? '#c2410c' : '#64748b')}
+    </g>`;
+}
+
+function renderRcd(comp, result, opts) {
+  const st = result?.rcds?.[comp.id] || {
+    closed: comp.state === 1 && !comp.tripped,
+    tripped: Boolean(comp.tripped),
+    residualMA: 0,
+    ratingMA: comp.ratingMA || 30,
+    tripCurrentMA: comp.tripCurrentMA ?? null,
+    testTripped: Boolean(comp.testTripped),
+  };
+  const closed = comp.state === 1 && !comp.tripped;
+  const cursor = opts.interactive ? 'cursor:pointer' : '';
+  const handleFill = closed ? '#2563eb' : comp.tripped ? '#dc2626' : '#475569';
+  const statusBg = closed ? '#f0fdf4' : '#fef2f2';
+  const statusColor = closed ? '#15803d' : '#dc2626';
+  const statusText = comp.tripped ? '已跳闸 · 点击复位' : closed ? '合闸供电 I' : '已分闸 O';
+  const residualText = comp.tripped && st.tripCurrentMA
+    ? `跳闸前 IΔ ${st.tripCurrentMA}mA`
+    : `IΔ ${Number(st.residualMA || 0).toFixed(0)}mA / ${st.ratingMA || 30}mA`;
+  return `
+    <g class="comp-body">
+      <!-- 配电箱底盒与 DIN 导轨 -->
+      <rect x="-62" y="-84" width="124" height="168" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5" filter="url(#cardShadow)"/>
+      <rect x="-52" y="-79" width="104" height="6" rx="2" fill="#94a3b8"/>
+      <text x="0" y="-61" text-anchor="middle" font-size="10.5" font-weight="800" fill="#334155">漏电保护器 RCBO</text>
+      <!-- RCBO 2P 模块本体 -->
+      <rect x="-38" y="-53" width="76" height="92" rx="5" fill="#f8fafc" stroke="#64748b" stroke-width="1.4"/>
+      <rect x="-38" y="-53" width="76" height="13" rx="4" fill="${closed ? '#dc2626' : '#16a34a'}"/>
+      <text x="0" y="-43.5" text-anchor="middle" font-size="8" font-weight="800" fill="#ffffff">${closed ? 'ON 合' : 'OFF 断'}</text>
+      <!-- 合闸手柄：点击分/合闸，跳闸后点击尝试复位 -->
+      <g data-action="toggle" data-comp="${comp.id}" style="${cursor}" class="${opts.interactive ? 'action-target' : ''}">
+        <rect x="-27" y="-34" width="26" height="42" rx="4" fill="#cbd5e1" stroke="#94a3b8"/>
+        <rect x="-23" y="${closed ? -32 : -15}" width="18" height="20" rx="3" fill="${handleFill}" stroke="#1e293b" stroke-width="0.6"/>
+        <text x="-14" y="20" text-anchor="middle" font-size="8.5" font-weight="800" fill="#334155">${comp.tripped ? '复位' : '手柄'}</text>
+        <title>点击漏保手柄：合闸/分闸；跳闸后点击尝试复位（漏电故障未排除会再次跳闸）</title>
+      </g>
+      <!-- T 测试按钮 -->
+      <g data-action="rcd-test" data-comp="${comp.id}" style="${cursor}" class="${opts.interactive ? 'action-target' : ''}">
+        <circle cx="20" cy="-22" r="9" fill="#f59e0b" stroke="#b45309" stroke-width="1.2"/>
+        <text x="20" y="-18.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="#ffffff">T</text>
+        <text x="20" y="-5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#92400e">测试</text>
+        <title>按 T 测试按钮：模拟 30mA 剩余电流，正常时应立即跳闸</title>
+      </g>
+      <text x="0" y="36" text-anchor="middle" font-size="8.5" font-weight="700" fill="#475569">30mA · C16</text>
+      <rect x="-46" y="48" width="92" height="19" rx="9.5" fill="${statusBg}"/>
+      <circle cx="-34" cy="57.5" r="3.6" fill="${statusColor}"/>
+      <text x="4" y="61" text-anchor="middle" font-size="9.2" font-weight="700" fill="${statusColor}">${statusText}</text>
+      <text x="0" y="79" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9" font-weight="700" fill="${comp.tripped ? '#dc2626' : closed ? '#15803d' : '#64748b'}">${residualText}</text>
+    </g>`;
+}
+
 function renderLamp(comp, result) {
   const st = result?.lamps?.[comp.id] || { lit: false, brightness: 0, voltage: 0, powerW: 0, dim: false };
   const b = st.brightness;
@@ -188,15 +264,20 @@ function renderLamp(comp, result) {
 }
 
 function renderSocket(comp, result, opts) {
-  const st = result?.sockets?.[comp.id] || { voltage: 0, powered: false, grounded: false, polarityOk: true, loadOn: comp.loadOn };
+  const st = result?.sockets?.[comp.id] || {
+    voltage: 0, powered: false, grounded: false, polarityOk: true, loadOn: comp.loadOn, leakOn: comp.leakOn, powerW: 0,
+  };
   const cursor = opts.interactive ? 'cursor:pointer' : '';
   // 插座内部透光小灯（模拟通电指示灯，仅用辅助小绿点置于底部铭牌）
-  const statusColor = !st.polarityOk || !st.grounded ? '#dc2626' : st.powered ? '#16a34a' : '#64748b';
-  const statusText = !st.polarityOk
-    ? '⚠ 火零反接'
-    : !st.grounded
-      ? '⚠ 地线未接'
-      : `${Math.round(st.voltage)}V · ${st.grounded ? '已接地' : ''}`;
+  const statusColor = st.leakOn || !st.polarityOk || !st.grounded ? '#dc2626' : st.powered ? '#16a34a' : '#64748b';
+  const statusText = st.leakOn
+    ? '⚡ 漏电故障'
+    : !st.polarityOk
+      ? '⚠ 火零反接'
+      : !st.grounded
+        ? '⚠ 地线未接'
+        : `${Math.round(st.voltage)}V · ${st.grounded ? '已接地' : ''}`;
+  const displayColor = st.leakOn ? '#f87171' : st.powered && st.polarityOk ? '#4ade80' : '#fbbf24';
   const slotBevel = (x, y, w, h) => `<rect x="${x - 1.4}" y="${y - 1.4}" width="${w + 2.8}" height="${h + 2.8}" rx="1.6" fill="#cbd5e1"/>`;
   return `
     <g class="comp-body">
@@ -219,13 +300,18 @@ function renderSocket(comp, result, opts) {
       <!-- 数显与负载控制（放在底部 PE 接线柱下方，避开接线空间） -->
       <rect x="-38" y="99" width="76" height="22" rx="5" fill="#1e293b"/>
       <circle cx="-27" cy="110" r="3.5" fill="${statusColor}"/>
-      <text x="5" y="114" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="700" fill="${st.powered && st.polarityOk ? '#4ade80' : '#fbbf24'}">${Math.round(st.voltage)}V</text>
+      <text x="5" y="114" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="700" fill="${displayColor}">${Math.round(st.voltage)}V</text>
       <g data-action="load" data-comp="${comp.id}" style="${cursor}" class="${opts.interactive ? 'action-target' : ''}">
         <rect x="-46" y="126" width="92" height="22" rx="11" fill="${st.loadOn ? '#dcfce7' : '#f1f5f9'}" stroke="${st.loadOn ? '#86efac' : '#cbd5e1'}"/>
         <text x="0" y="141" text-anchor="middle" font-size="10" font-weight="700" fill="${st.loadOn ? '#15803d' : '#64748b'}">负载: ${st.loadOn ? '开' : '关'}${st.loadOn && st.powerW ? ` · ${st.powerW}W` : ''}</text>
         <title>模拟在该插座上插接/断开电器负载</title>
       </g>
-      <text x="0" y="162" text-anchor="middle" font-size="10.5" font-weight="700" fill="${statusColor}">${statusText}</text>
+      <g data-action="leak" data-comp="${comp.id}" style="${cursor}" class="${opts.interactive ? 'action-target' : ''}">
+        <rect x="-46" y="152" width="92" height="20" rx="10" fill="${st.leakOn ? '#fee2e2' : '#f8fafc'}" stroke="${st.leakOn ? '#fca5a5' : '#cbd5e1'}"/>
+        <text x="0" y="166" text-anchor="middle" font-size="9.5" font-weight="700" fill="${st.leakOn ? '#b91c1c' : '#64748b'}">漏电故障: ${st.leakOn ? '开' : '关'}</text>
+        <title>模拟电器绝缘损坏漏电：插座 L 经约 2.2kΩ 漏电电阻向 PE 泄放约 100mA 电流</title>
+      </g>
+      <text x="0" y="189" text-anchor="middle" font-size="10.5" font-weight="700" fill="${statusColor}">${statusText}</text>
     </g>`;
 }
 
@@ -277,6 +363,8 @@ export function renderComponentInner(comp, result, options = {}) {
     case 'switch1': return renderSwitch1(comp, opts);
     case 'switch2': return renderSwitch2(comp, opts);
     case 'switchMulti': return renderSwitchMulti(comp, opts);
+    case 'switchDual': return renderSwitchDual(comp, opts);
+    case 'rcd': return renderRcd(comp, result, opts);
     case 'lamp': return renderLamp(comp, result);
     case 'socket': return renderSocket(comp, result, opts);
     default: return '';

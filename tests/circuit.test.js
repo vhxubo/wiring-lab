@@ -255,6 +255,239 @@ describe('一条线三个插座（并联）', () => {
   });
 });
 
+describe('一灯四控逻辑验证', () => {
+  test('标准接线的 16 组真值表满足完美四控逻辑（8 亮 8 灭，任意单键翻转灯态）', () => {
+    const { components, wires, scenario } = loadPreset('fourWay');
+    const logic = analyzeSwitchLogic(components, wires, scenario.logic);
+    assert.equal(logic.rows.length, 16);
+    assert.equal(logic.rows.filter((r) => r.lampLit).length, 8);
+    assert.equal(logic.perfectControl, true);
+    for (const id of ['k1', 'k3', 'k4', 'k2']) {
+      const before = solveCircuit(components, wires).lamps.lamp.lit;
+      const flipped = components.map((c) => (c.id === id ? { ...c, state: c.state ^ 1 } : c));
+      const after = solveCircuit(flipped, wires).lamps.lamp.lit;
+      assert.notEqual(before, after, `拨动 ${id} 应翻转灯状态`);
+    }
+  });
+
+  test('两个中途开关之间漏接一根联络线时四控失效', () => {
+    const { components, wires, scenario } = loadPreset('fourWay');
+    const bad = wires.filter((w) => !(w.from === 'k3:L21' && w.to === 'k4:L2'));
+    assert.equal(analyzeSwitchLogic(components, bad, scenario.logic).perfectControl, false);
+  });
+
+  test('四控中途开关数量公式：4 控 = 2 个双控 + 2 个中途开关', () => {
+    const { components } = loadPreset('fourWay');
+    assert.equal(components.filter((c) => c.type === 'switch2').length, 2);
+    assert.equal(components.filter((c) => c.type === 'switchMulti').length, 2);
+  });
+});
+
+describe('两开单控（双联）逻辑验证', () => {
+  test('标准接线的 4 组真值表：两盏灯各亮 2 行且独立受控', () => {
+    const { components, wires, scenario } = loadPreset('dualGang');
+    const logic = analyzeSwitchLogic(components, wires, scenario.logic);
+    assert.equal(logic.rows.length, 4);
+    assert.equal(logic.perfectControl, true);
+    assert.equal(logic.rows.filter((r) => r.lamps.lamp1).length, 2);
+    assert.equal(logic.rows.filter((r) => r.lamps.lamp2).length, 2);
+    // 左键位(bit0)对应灯1，右键位(bit1)对应灯2
+    for (const row of logic.rows) {
+      assert.equal(row.lamps.lamp1, row.bitStates[0] === 1);
+      assert.equal(row.lamps.lamp2, row.bitStates[1] === 1);
+    }
+  });
+
+  test('拨动左键只改变灯1，拨动右键只改变灯2', () => {
+    const { components, wires } = loadPreset('dualGang', { s1: { state: 0 } });
+    const leftOn = components.map((c) => (c.id === 's1' ? { ...c, state: 1 } : c));
+    const r1 = solveCircuit(leftOn, wires);
+    assert.equal(r1.lamps.lamp1.lit, true);
+    assert.equal(r1.lamps.lamp2.lit, false);
+    const rightOn = components.map((c) => (c.id === 's1' ? { ...c, state: 2 } : c));
+    const r2 = solveCircuit(rightOn, wires);
+    assert.equal(r2.lamps.lamp1.lit, false);
+    assert.equal(r2.lamps.lamp2.lit, true);
+    const bothOn = components.map((c) => (c.id === 's1' ? { ...c, state: 3 } : c));
+    const r3 = solveCircuit(bothOn, wires);
+    assert.equal(r3.lamps.lamp1.lit, true);
+    assert.equal(r3.lamps.lamp2.lit, true);
+  });
+
+  test('两盏灯误接到同一个出线端 L11 时双联逻辑失效', () => {
+    const { components, wires, scenario } = loadPreset('dualGang');
+    const bad = wires.map((w) => (w.from === 's1:L12' && w.to === 'lamp2:L' ? { ...w, from: 's1:L11' } : w));
+    const logic = analyzeSwitchLogic(components, bad, scenario.logic);
+    assert.equal(logic.perfectControl, false);
+  });
+
+  test('漏接 L1→L2 短并线时第二盏灯永远不亮，逻辑判定失败', () => {
+    const { components, wires, scenario } = loadPreset('dualGang');
+    const bad = wires.filter((w) => !(w.from === 's1:L1' && w.to === 's1:L2'));
+    const logic = analyzeSwitchLogic(components, bad, scenario.logic);
+    assert.equal(logic.rows.some((r) => r.lamps.lamp2), false);
+    assert.equal(logic.perfectControl, false);
+  });
+});
+
+describe('一开五孔插座（开关控灯、插座常通）', () => {
+  test('标准接线：开关控灯且插座始终 220V，逻辑判定通过', () => {
+    const { components, wires, scenario } = loadPreset('switchSocket', { s1: { state: 0 } });
+    const resOff = solveCircuit(components, wires);
+    assert.equal(resOff.lamps.lamp.lit, false);
+    assert.equal(resOff.sockets.c1.powered, true);
+    assert.equal(Math.round(resOff.sockets.c1.voltage), 220);
+    assert.equal(resOff.sockets.c1.grounded, true);
+    assert.equal(resOff.sockets.c1.polarityOk, true);
+
+    const logic = analyzeSwitchLogic(components, wires, scenario.logic);
+    assert.equal(logic.rows.length, 2);
+    assert.equal(logic.perfectControl, true);
+    // 所有开关组合下插座均有电
+    assert.ok(logic.rows.every((r) => r.sockets.c1.powered));
+  });
+
+  test('插座误接在开关出线 L1 上：灯灭时插座失电，逻辑判定失败', () => {
+    const { components, wires, scenario } = loadPreset('switchSocket', { s1: { state: 0 } });
+    const bad = wires.map((w) => (w.from === 'power:L' && w.to === 'c1:L' ? { ...w, from: 's1:L1' } : w));
+    const res = solveCircuit(components, bad);
+    assert.equal(res.lamps.lamp.lit, false);
+    assert.equal(res.sockets.c1.powered, false);
+    assert.equal(analyzeSwitchLogic(components, bad, scenario.logic).perfectControl, false);
+  });
+
+  test('开关闭合时插座与灯同时正常工作，但诊断仍能发现 PE 缺失', () => {
+    const { components, wires } = loadPreset('switchSocket', { s1: { state: 1 } });
+    const noPe = wires.filter((w) => !(w.from === 'power:PE' && w.to === 'c1:PE'));
+    const res = solveCircuit(components, noPe);
+    assert.equal(res.lamps.lamp.lit, true);
+    assert.equal(res.sockets.c1.powered, true);
+    assert.equal(res.sockets.c1.grounded, false);
+    assert.ok(res.warnings.some((w) => w.includes('保护地线')));
+  });
+});
+
+describe('漏电保护器（RCD 30mA）逻辑验证', () => {
+  test('标准接线无漏电：漏保合闸、剩余电流为 0、两个插座 220V 且可靠接地', () => {
+    const { components, wires } = loadPreset('rcd');
+    const res = solveCircuit(components, wires);
+    assert.equal(res.rcds.rcd.closed, true);
+    assert.equal(res.rcds.rcd.residualMA, 0);
+    assert.equal(res.rcds.rcd.wouldTrip, false);
+    assert.equal(res.rcds.rcd.reversed, false);
+    assert.deepEqual(Object.values(res.sockets).map((s) => Math.round(s.voltage)), [220, 220]);
+    assert.ok(Object.values(res.sockets).every((s) => s.grounded && s.polarityOk));
+    assert.equal(res.warnings.length, 0);
+  });
+
+  test('插座1 漏电故障：约 100mA 剩余电流超过 30mA，判定应跳闸', () => {
+    const { components, wires } = loadPreset('rcd', { c1: { leakOn: true } });
+    const res = solveCircuit(components, wires);
+    assert.ok(Math.abs(res.rcds.rcd.residualMA - 100) < 1, `剩余电流应约 100mA，实际 ${res.rcds.rcd.residualMA}`);
+    assert.equal(res.rcds.rcd.wouldTrip, true);
+    assert.equal(res.sockets.c1.rcdProtected, true);
+    assert.equal(res.sockets.c1.leakOn, true);
+    assert.ok(res.warnings.some((w) => w.includes('漏电故障') && w.includes('100mA')));
+  });
+
+  test('evaluateWithProtection 自动跳闸：漏保断开、下游两插座失电并记录跳闸电流', () => {
+    const { components, wires } = loadPreset('rcd', { c1: { leakOn: true } });
+    const { components: afterComps, result } = evaluateWithProtection(components, wires);
+    const rcd = afterComps.find((c) => c.id === 'rcd');
+    assert.equal(rcd.tripped, true);
+    assert.equal(rcd.state, 0);
+    assert.equal(result.rcdTrippedNow, true);
+    assert.equal(result.rcds.rcd.tripped, true);
+    assert.ok(Math.abs(result.rcds.rcd.tripCurrentMA - 100) < 1);
+    assert.equal(result.sockets.c1.powered, false);
+    assert.equal(result.sockets.c2.powered, false);
+    assert.ok(result.warnings[0].includes('漏电保护器跳闸'));
+    assert.equal(result.trippedNow, false);
+  });
+
+  test('插座2 漏电同样使漏保跳闸，两个插座同时断电', () => {
+    const { components, wires } = loadPreset('rcd', { c2: { leakOn: true } });
+    const { result } = evaluateWithProtection(components, wires);
+    assert.equal(result.rcdTrippedNow, true);
+    assert.equal(result.sockets.c1.powered, false);
+    assert.equal(result.sockets.c2.powered, false);
+  });
+
+  test('漏电故障未排除时合闸复位会再次跳闸；清除故障后复位成功', () => {
+    const { components, wires } = loadPreset('rcd', { c1: { leakOn: true } });
+    const tripped = evaluateWithProtection(components, wires);
+    // 故障仍在，仅复位漏保 → 再次跳闸
+    const resetAttempt = tripped.components.map((c) => (c.id === 'rcd' ? { ...c, state: 1, tripped: false } : c));
+    const again = evaluateWithProtection(resetAttempt, wires);
+    assert.equal(again.result.rcdTrippedNow, true);
+    assert.equal(again.components.find((c) => c.id === 'rcd').tripped, true);
+
+    // 先清除漏电故障，再复位 → 成功供电
+    const fixed = tripped.components.map((c) => {
+      if (c.type === 'socket') return { ...c, leakOn: false };
+      if (c.id === 'rcd') return { ...c, state: 1, tripped: false, tripCurrentMA: null, testTripped: false };
+      return c;
+    });
+    const ok = evaluateWithProtection(fixed, wires);
+    assert.equal(ok.result.rcdTrippedNow, false);
+    assert.equal(ok.result.rcds.rcd.closed, true);
+    assert.equal(ok.result.rcds.rcd.residualMA, 0);
+    assert.deepEqual(Object.values(ok.result.sockets).map((s) => Math.round(s.voltage)), [220, 220]);
+  });
+
+  test('PE 未接地时漏电：无法形成剩余电流通路，漏保不动作但报外壳带电警告', () => {
+    const { components, wires } = loadPreset('rcd', { c1: { leakOn: true } });
+    const noPe = wires.filter((w) => !(w.to === 'c1:PE') && !(w.from === 'c1:PE'));
+    const res = solveCircuit(components, noPe);
+    assert.equal(res.sockets.c1.grounded, false);
+    assert.ok(res.rcds.rcd.residualMA < 1, `PE 断开时剩余电流应接近 0，实际 ${res.rcds.rcd.residualMA}`);
+    assert.equal(res.rcds.rcd.wouldTrip, false);
+    assert.ok(res.warnings.some((w) => w.includes('PE 未接地') && w.includes('漏电保护器不会动作')));
+    const { result } = evaluateWithProtection(components, noPe);
+    assert.equal(result.rcdTrippedNow, false);
+  });
+
+  test('插座 L 绕过漏保直接接电源 L：漏电不受保护，漏保不会跳闸并告警', () => {
+    const { components, wires } = loadPreset('rcd', { c1: { leakOn: true } });
+    const bypass = wires.map((w) => (w.from === 'rcd:Lout' && w.to === 'c1:L' ? { ...w, from: 'power:L' } : w));
+    const res = solveCircuit(components, bypass);
+    assert.equal(res.sockets.c1.rcdProtected, false);
+    assert.equal(res.rcds.rcd.residualMA, 0);
+    assert.equal(res.rcds.rcd.wouldTrip, false);
+    assert.ok(res.warnings.some((w) => w.includes('不在漏电保护器保护范围内')));
+    const { result } = evaluateWithProtection(components, bypass);
+    assert.equal(result.rcdTrippedNow, false);
+    assert.equal(result.sockets.c1.voltage, 220);
+  });
+
+  test('漏保进出线接反时报警，但漏电仍在其保护范围内并可跳闸', () => {
+    const sc = getScenario('rcd');
+    const components = structuredClone(sc.components);
+    const wires = [
+      makeWire('power', 'L', 'rcd', 'Lout', COLORS.L),
+      makeWire('power', 'N', 'rcd', 'Nin', COLORS.N),
+      makeWire('rcd', 'Lin', 'c1', 'L', COLORS.L),
+      makeWire('rcd', 'Nout', 'c1', 'N', COLORS.N),
+      makeWire('power', 'PE', 'c1', 'PE', COLORS.PE),
+    ];
+    components.find((c) => c.id === 'c1').leakOn = true;
+    const res = solveCircuit(components, wires);
+    assert.equal(res.rcds.rcd.reversed, true);
+    assert.ok(res.warnings.some((w) => w.includes('进出线接反')));
+    assert.ok(Math.abs(res.rcds.rcd.residualMA - 100) < 1);
+    assert.equal(res.rcds.rcd.wouldTrip, true);
+  });
+
+  test('漏保手动分闸后下游插座失电，剩余电流归零', () => {
+    const { components, wires } = loadPreset('rcd', { rcd: { state: 0 } });
+    const res = solveCircuit(components, wires);
+    assert.equal(res.rcds.rcd.closed, false);
+    assert.equal(res.rcds.rcd.wouldTrip, false);
+    assert.equal(res.sockets.c1.powered, false);
+    assert.equal(res.sockets.c2.powered, false);
+  });
+});
+
 describe('场景配置与鲁棒性', () => {
   for (const sc of SCENARIOS) {
     test(`场景 ${sc.id} 预设导线引用的端子全部合法`, () => {

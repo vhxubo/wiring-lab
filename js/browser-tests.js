@@ -89,6 +89,45 @@ export async function runBrowserTests() {
     assert(result.sockets.c1.powered === false);
   });
 
+  run('四控：16 组真值表满足任意开关翻转逻辑', () => {
+    const { components, wires, sc } = load('fourWay');
+    const logic = analyzeSwitchLogic(components, wires, sc.logic);
+    assert(logic.rows.length === 16);
+    assert(logic.perfectControl === true);
+    assert(logic.rows.filter((r) => r.lampLit).length === 8);
+  });
+
+  run('双联：两盏灯独立受控，4 组真值表判定通过', () => {
+    const { components, wires, sc } = load('dualGang');
+    const logic = analyzeSwitchLogic(components, wires, sc.logic);
+    assert(logic.perfectControl === true);
+    assert(logic.rows.filter((r) => r.lamps.lamp1).length === 2);
+    assert(logic.rows.filter((r) => r.lamps.lamp2).length === 2);
+  });
+
+  run('一开五孔：开关控灯且插座常通 220V', () => {
+    const { components, wires, sc } = load('switchSocket');
+    components.find((c) => c.id === 's1').state = 0;
+    assert(solveCircuit(components, wires).sockets.c1.powered === true);
+    assert(analyzeSwitchLogic(components, wires, sc.logic).perfectControl === true);
+  });
+
+  run('漏保：100mA 漏电自动跳闸，清除故障后可复位', () => {
+    const { components, wires } = load('rcd');
+    components.find((c) => c.id === 'c1').leakOn = true;
+    const tripped = evaluateWithProtection(components, wires);
+    assert(tripped.result.rcdTrippedNow === true);
+    assert(tripped.result.sockets.c1.powered === false);
+    const fixed = tripped.components.map((c) => {
+      if (c.type === 'socket') return { ...c, leakOn: false };
+      if (c.id === 'rcd') return { ...c, state: 1, tripped: false };
+      return c;
+    });
+    const reset = evaluateWithProtection(fixed, wires);
+    assert(reset.result.rcdTrippedNow === false);
+    assert(reset.result.sockets.c1.powered === true);
+  });
+
   return {
     total: cases.length,
     passed: cases.filter((c) => c.pass).length,

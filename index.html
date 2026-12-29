@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>电工仿真实验室 WiringLab — 一灯单控 / 双控 / 三控 / 三插座在线接线仿真</title>
-  <meta name="description" content="支持手动连线的家庭电路在线仿真网站：一灯单控、一灯双控、一灯三控（中途开关）、一条线三个插座并联，含交互式分步教程、电路原理图、详细文档与自动化测试。" />
+  <title>电工仿真实验室 WiringLab — 家庭照明多控 / 双联开关 / 一开五孔 / 漏电保护在线接线仿真</title>
+  <meta name="description" content="支持手动连线的家庭电路在线仿真网站：一灯单控、双控、三控、四控（中途开关）、两开单控双联、一开五孔插座、三插座并联与 30mA 漏电保护回路，含交互式分步教程、电路原理图、详细文档与自动化测试。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='28' r='20' fill='%23ffd54f' stroke='%23f57c00' stroke-width='4'/%3E%3Crect x='22' y='46' width='20' height='12' rx='3' fill='%23607d8b'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
@@ -92,17 +92,17 @@
         <div class="hero-text">
           <div class="hero-tag">纯浏览器实时物理求解 · 支持自由手动连线 · 分步实训教学</div>
           <h1>在线学会家庭照明与插座接线</h1>
-          <p>覆盖<b>一灯单控、一灯双控、一灯三控（中途开关）</b>与<b>一条线三个插座并联</b>四大经典电路。亲手在画布上连接火线、零线与地线，实时观察灯光明灭、真值表与短路跳闸保护。</p>
+          <p>覆盖<b>一灯单控、双控、三控、四控（中途开关）</b>、<b>两开单控双联</b>、<b>一开五孔插座</b>、<b>三插座并联</b>与<b>30mA 漏电保护回路</b>八大场景。亲手连接火线、零线与地线，实时观察灯光明灭、16 态真值表、漏电剩余电流与短路/漏保自动跳闸。</p>
           <div class="hero-actions">
             <a href="#sim" class="btn btn-primary btn-lg">进入仿真模拟 →</a>
             <a href="#tutorials" class="btn btn-lg">查看图文接线教程</a>
             <a href="#docs" class="btn btn-lg">阅读详细文档</a>
           </div>
           <div class="hero-metrics">
-            <div><strong>4</strong><span>核心电路场景</span></div>
-            <div><strong>26+</strong><span>单元逻辑测试</span></div>
-            <div><strong>8 态</strong><span>三控真值表全验算</span></div>
-            <div><strong>零依赖</strong><span>纯前端物理引擎</span></div>
+            <div><strong>8</strong><span>家庭电路场景</span></div>
+            <div><strong>49</strong><span>单元逻辑测试</span></div>
+            <div><strong>16 态</strong><span>四控真值表全验算</span></div>
+            <div><strong>30mA</strong><span>漏电保护动作阈值</span></div>
           </div>
         </div>
         <div class="hero-preview" id="home-hero-preview"></div>
@@ -117,9 +117,9 @@
 
       <div class="feature-grid">
         <div class="feature-item"><h3>✍️ 全自由手动连线</h3><p>点击-点击或拖拽接线柱连线，支持导线改色、选中删除、双击删线、撤销与本地自动存档。电路通断完全由物理网络实时计算，而非写死动画。</p></div>
-        <div class="feature-item"><h3>🛡️ 真实故障与安全模拟</h3><p>火线零线短接会触发断路器自动跳闸，排除故障后需手动合闸复位；自动识别“开关控零线”触电隐患、插座火零反接与地线缺失。</p></div>
-        <div class="feature-item"><h3>📋 真值表自动判分</h3><p>枚举所有开关状态组合（单控 2 组、双控 4 组、三控 8 组），实时检验您的接线是否满足“任意一个开关都能翻转灯态”的控制逻辑。</p></div>
-        <div class="feature-item"><h3>📚 完整教学闭环</h3><p>包含分步引导接线教程、标准电气符号原理图、1:1 实物接线图、常见故障排查表、详细原理文档与自动化测试报告。</p></div>
+        <div class="feature-item"><h3>🛡️ 短路与漏保双重保护</h3><p>火零/火地短接会触发断路器自动跳闸；插座“漏电故障”经约 100mA 入地，超过 30mA 时漏电保护器立即同时切断 L/N；自动识别控零、火零反接、PE 缺失与漏保旁路。</p></div>
+        <div class="feature-item"><h3>📋 真值表自动判分</h3><p>枚举全部控制组合（单控 2 组、双控 4 组、三控 8 组、四控 16 组、双联 4 组），支持多灯独立控制与“插座常通”校验，实时判定接线逻辑是否正确。</p></div>
+        <div class="feature-item"><h3>📚 完整教学闭环</h3><p>八大场景均含分步引导接线教程、标准电气符号原理图、1:1 实物接线图、常见故障排查表、详细原理文档与自动化测试报告。</p></div>
       </div>
     </section>
 
@@ -167,7 +167,11 @@
         <a href="#tut-single" class="anchor-link">一灯单控</a>
         <a href="#tut-double" class="anchor-link">一灯双控</a>
         <a href="#tut-triple" class="anchor-link">一灯三控</a>
-        <a href="#tut-sockets" class="anchor-link">一条线三个插座</a>
+        <a href="#tut-fourWay" class="anchor-link">一灯四控</a>
+        <a href="#tut-dualGang" class="anchor-link">两开单控（双联）</a>
+        <a href="#tut-switchSocket" class="anchor-link">一开五孔插座</a>
+        <a href="#tut-sockets" class="anchor-link">三插座并联</a>
+        <a href="#tut-rcd" class="anchor-link">漏电保护回路</a>
       </div>
       <div id="tutorials-list"></div>
     </section>
@@ -180,7 +184,7 @@
           <a href="#docs" data-doc-anchor="doc-safety">1. 安全须知</a>
           <a href="#docs" data-doc-anchor="doc-basic">2. 电路与仿真原理</a>
           <a href="#docs" data-doc-anchor="doc-symbols">3. 元器件端子对照</a>
-          <a href="#docs" data-doc-anchor="doc-circuits">4. 四大电路解析</a>
+          <a href="#docs" data-doc-anchor="doc-circuits">4. 八大电路解析</a>
           <a href="#docs" data-doc-anchor="doc-guide">5. 仿真器手册与实验</a>
           <a href="#docs" data-doc-anchor="doc-test">6. 自动化测试说明</a>
         </aside>
