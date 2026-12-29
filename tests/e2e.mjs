@@ -354,10 +354,101 @@ export async function runE2E({ headless = true, artifactsDir = null } = {}) {
     if ((await page.locator('.doc-section').count()) !== 6) throw new Error('文档章节不完整');
   });
 
+  await record('电工考证页：考证指南、14 章知识手册与章节切换', async () => {
+    await page.goto(`${baseURL}/#exam`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => localStorage.removeItem('wiringlab.exam.v1'));
+    await page.reload({ waitUntil: 'networkidle' });
+    if ((await page.locator('#exam-tabs .exam-tab').count()) !== 5) throw new Error('考证页标签数量不为 5');
+    if ((await page.locator('.exam-guide .exam-card').count()) < 8) throw new Error('考证指南内容不完整');
+    await page.click('[data-exam-tab="knowledge"]');
+    if ((await page.locator('.kb-nav-item').count()) !== 14) throw new Error('知识手册章节数不为 14');
+    await page.click('[data-kb-chapter="practical"]');
+    await page.waitForTimeout(80);
+    const kbTitle = await page.locator('.kb-head h2').textContent();
+    if (!kbTitle.includes('实操考核四大科目详解')) throw new Error(`章节切换异常: ${kbTitle}`);
+    if ((await page.locator('.kb-section').count()) < 4) throw new Error('章节正文小节不完整');
+    await page.click('[data-kb-chapter="temporary"]');
+    await page.waitForTimeout(80);
+    const kbText = await page.locator('.exam-kb-content').textContent();
+    if (!kbText.includes('TN-S') || !kbText.includes('一机一闸一漏一箱')) throw new Error('临时用电章节正文缺失');
+  });
+
+  await record('章节练习：即时判分显示解析，答错自动进入错题本', async () => {
+    await page.click('[data-exam-tab="practice"]');
+    await page.click('[data-practice-chapter-pick="law"]');
+    await page.click('[data-practice-type-pick="judge"]');
+    await page.click('[data-practice-start]');
+    await page.waitForSelector('.practice-card .q-option');
+    const q1 = await page.evaluate(() => {
+      const q = window.__wiringLab.exam.state.practice.questions[0];
+      return { answer: q.answer[0] };
+    });
+    await page.click(`.practice-card [data-option="${q1.answer}"]`);
+    await page.waitForSelector('.q-feedback');
+    let fb = await page.locator('.q-feedback').textContent();
+    if (!fb.includes('回答正确') || !fb.includes('解析')) throw new Error(`答对反馈异常: ${fb.slice(0, 60)}`);
+    await page.click('[data-practice-next]');
+    await page.waitForSelector('.practice-card .q-option');
+    const q2 = await page.evaluate(() => {
+      const q = window.__wiringLab.exam.state.practice.questions[1];
+      return { answer: q.answer[0] };
+    });
+    await page.click(`.practice-card [data-option="${1 - q2.answer}"]`);
+    await page.waitForSelector('.q-feedback.bad');
+    fb = await page.locator('.q-feedback').textContent();
+    if (!fb.includes('回答错误')) throw new Error('答错反馈异常');
+    await page.click('[data-practice-quit]');
+    await page.waitForSelector('.exam-result-grid');
+    await page.click('[data-exam-tab="wrong"]');
+    await page.waitForSelector('.review-item');
+    if ((await page.locator('.review-item').count()) !== 1) throw new Error('错题本数量应为 1');
+    const wrongText = await page.locator('.review-item').textContent();
+    if (!wrongText.includes('解析')) throw new Error('错题本缺少解析');
+  });
+
+  await record('模拟考试：70+30 组卷、答题卡、二次确认交卷与 80 分合格判定', async () => {
+    const wrongBefore = await page.evaluate(() => Object.keys(window.__wiringLab.exam.state.data.wrong).length);
+    await page.click('[data-exam-tab="mock"]');
+    await page.click('[data-mock-start]');
+    await page.waitForSelector('.sheet-grid .sheet-cell');
+    if ((await page.locator('.sheet-cell').count()) !== 100) throw new Error('答题卡应为 100 题');
+    const timerText = await page.locator('#mock-timer').textContent();
+    if (!/^1[12]\d:\d\d$/.test(timerText.trim())) throw new Error(`倒计时格式异常: ${timerText}`);
+    const answers = await page.evaluate(() => window.__wiringLab.exam.state.mock.questions.map((q) => q.answer[0]));
+    if (answers.length !== 100) throw new Error('模拟卷题目数不为 100');
+    for (let i = 0; i < 80; i++) {
+      await page.click(`.mock-question-card [data-mock-option="${answers[i]}"]`);
+    }
+    const progress = await page.locator('.mock-progress-info').textContent();
+    if (!progress.includes('已答 80 / 100')) throw new Error(`已答进度异常: ${progress}`);
+    await page.click('[data-mock-goto="0"]');
+    await page.waitForTimeout(50);
+    const stem = await page.locator('.mock-question-card .practice-progress-text').textContent();
+    if (!stem.includes('第 1 题')) throw new Error('答题卡跳转失败');
+    await page.click('[data-mock-submit]');
+    const confirmText = await page.locator('[data-mock-submit]').textContent();
+    if (!confirmText.includes('确认交卷')) throw new Error('首次交卷应进入二次确认');
+    await page.click('[data-mock-submit]');
+    await page.waitForSelector('.result-big');
+    const scoreText = (await page.locator('.result-big').textContent()).replace(/\s+/g, ' ');
+    if (!scoreText.includes('80') || !scoreText.includes('合格')) throw new Error(`成绩异常: ${scoreText}`);
+    if ((await page.locator('.review-item').count()) !== 20) throw new Error('错题解析数量应为 20');
+    await page.click('[data-exam-tab="wrong"]');
+    await page.waitForSelector('.review-item');
+    const wrongMin = Math.max(wrongBefore, 20);
+    const wrongAfterMock = await page.locator('.review-item').count();
+    if (wrongAfterMock < wrongMin) throw new Error(`模拟考试错题未进入错题本: ${wrongAfterMock} < ${wrongMin}`);
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('[data-exam-tab="wrong"]');
+    await page.waitForSelector('.review-item');
+    const wrongAfterReload = await page.locator('.review-item').count();
+    if (wrongAfterReload < wrongMin) throw new Error(`刷新后错题本丢失: ${wrongAfterReload} < ${wrongMin}`);
+  });
+
   await record('测试报告页浏览器实时自检全部通过', async () => {
     await page.goto(`${baseURL}/#tests`, { waitUntil: 'networkidle' });
     await page.click('#btn-run-browser-tests');
-    await page.waitForFunction(() => document.querySelector('#browser-test-result')?.textContent.includes('15 / 15 通过'));
+    await page.waitForFunction(() => document.querySelector('#browser-test-result')?.textContent.includes('17 / 17 通过'));
   });
 
   await record('全流程运行无未捕获 JS 异常', async () => {

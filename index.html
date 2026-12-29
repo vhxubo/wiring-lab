@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>电工仿真实验室 WiringLab — 家庭照明多控 / 双联开关 / 一开五孔 / 漏电保护在线接线仿真</title>
-  <meta name="description" content="支持手动连线的家庭电路在线仿真网站：一灯单控、双控、三控、四控（中途开关）、两开单控双联、一开五孔插座、三插座并联与 30mA 漏电保护回路，含交互式分步教程、电路原理图、详细文档与自动化测试。" />
+  <title>电工仿真实验室 WiringLab — 家庭电路接线仿真与低压电工考证知识库</title>
+  <meta name="description" content="支持手动连线的家庭电路在线仿真网站：一灯单控、双控、三控、四控（中途开关）、两开单控双联、一开五孔插座、三插座并联与 30mA 漏电保护回路，含交互式分步教程、电路原理图、详细文档、低压电工考证知识库与仿真机考题库、自动化测试。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='28' r='20' fill='%23ffd54f' stroke='%23f57c00' stroke-width='4'/%3E%3Crect x='22' y='46' width='20' height='12' rx='3' fill='%23607d8b'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
@@ -85,6 +85,7 @@
       <a href="#sim" data-route="sim">仿真模拟</a>
       <a href="#tutorials" data-route="tutorials">接线教程</a>
       <a href="#docs" data-route="docs">详细文档</a>
+      <a href="#exam" data-route="exam">电工考证</a>
       <a href="#tests" data-route="tests">测试报告</a>
     </nav>
     <a class="gh-link" href="https://github.com/vhxubo/wiring-lab" target="_blank" rel="noopener">GitHub ↗</a>
@@ -102,10 +103,12 @@
             <a href="#sim" class="btn btn-primary btn-lg">进入仿真模拟 →</a>
             <a href="#tutorials" class="btn btn-lg">查看图文接线教程</a>
             <a href="#docs" class="btn btn-lg">阅读详细文档</a>
+            <a href="#exam" class="btn btn-lg">电工考证题库 →</a>
           </div>
           <div class="hero-metrics">
             <div><strong>8</strong><span>家庭电路场景</span></div>
-            <div><strong>70</strong><span>单元逻辑测试</span></div>
+            <div><strong>164</strong><span>考证题库（带解析）</span></div>
+            <div><strong>14 章</strong><span>考证知识手册</span></div>
             <div><strong>16 态</strong><span>四控真值表全验算</span></div>
             <div><strong>30mA</strong><span>漏电保护动作阈值</span></div>
           </div>
@@ -125,6 +128,7 @@
         <div class="feature-item"><h3>🛡️ 短路与漏保双重保护</h3><p>火零/火地短接会触发断路器自动跳闸；插座“漏电故障”经约 100mA 入地，超过 30mA 时漏电保护器立即同时切断 L/N；自动识别控零、火零反接、PE 缺失与漏保旁路。</p></div>
         <div class="feature-item"><h3>📋 真值表自动判分</h3><p>枚举全部控制组合（单控 2 组、双控 4 组、三控 8 组、四控 16 组、双联 4 组），支持多灯独立控制与“插座常通”校验，实时判定接线逻辑是否正确。</p></div>
         <div class="feature-item"><h3>📚 完整教学闭环</h3><p>八大场景均含分步引导接线教程、标准电气符号原理图、1:1 实物接线图、常见故障排查表、详细原理文档与自动化测试报告。</p></div>
+        <div class="feature-item"><h3>🎓 低压电工考证知识库</h3><p>对照 2025 版培训大纲与 2026 年 19 号令整理：考证指南、14 章知识手册、164 道带解析题库、70 判断 + 30 单选的 120 分钟仿真机考与错题本，为考取电工证打基础。</p></div>
       </div>
     </section>
 
@@ -198,6 +202,16 @@
         </aside>
         <div id="docs-content" class="docs-content"></div>
       </div>
+    </section>
+
+    <!-- 电工考证 -->
+    <section id="page-exam" class="page">
+      <div class="page-intro">
+        <h1>低压电工考证知识库与模拟题库</h1>
+        <p>为考取《特种作业操作证（低压电工作业）》做准备：考证指南、14 章知识手册、章节练习、仿真机考（判断 70 + 单选 30，80 分合格，120 分钟）与错题本。内容对照应急管理部《低压电工作业人员安全技术培训大纲和考核标准》（应急〔2025〕59 号）及 2026 年 6 月 1 日起施行的《特种作业人员安全技术培训考核管理规定》（应急管理部令第 19 号）整理。</p>
+      </div>
+      <div id="exam-tabs" class="exam-tabs" data-testid="exam-tabs"></div>
+      <div id="exam-body" class="exam-body" data-testid="exam-body"></div>
     </section>
 
     <!-- 测试报告页 -->

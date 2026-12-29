@@ -7,6 +7,9 @@ import {
 import { getScenario, presetWires, makeWire } from '../src/engine/scenarios.js';
 import { wireColorAdvice, checkWireColors, colorFamily } from '../src/engine/wiring.js';
 import { computeWireRoutes, TRUNK } from '../src/engine/trunking.js';
+import { buildMockPaper, gradeExam, isCorrect, EXAM_RULES } from '../src/engine/exam.js';
+import { QUESTION_BANK } from '../src/engine/questions.js';
+import { KNOWLEDGE_CHAPTERS } from '../src/engine/knowledge.js';
 
 export async function runBrowserTests() {
   const cases = [];
@@ -167,6 +170,38 @@ export async function runBrowserTests() {
         assert(r.d.includes('Q') && !r.d.includes('C'), `${id} 导线应为带圆角的正交线槽路径`);
       }
     }
+  });
+
+  run('考证题库：知识手册 14 章、题库完整，模拟卷 70 判断 + 30 单选', () => {
+    assert(KNOWLEDGE_CHAPTERS.length === 14, '知识手册应为 14 章');
+    assert(QUESTION_BANK.length >= 150, `题库数量不足: ${QUESTION_BANK.length}`);
+    const ids = new Set(QUESTION_BANK.map((q) => q.id));
+    assert(ids.size === QUESTION_BANK.length, '存在重复题目 id');
+    for (const q of QUESTION_BANK) {
+      assert(KNOWLEDGE_CHAPTERS.some((c) => c.id === q.chapter), `${q.id} 章节不存在`);
+      assert(q.answer.length >= 1 && q.answer.every((a) => a >= 0 && a < q.options.length), `${q.id} 答案越界`);
+      assert(q.explanation && q.explanation.length >= 10, `${q.id} 缺少解析`);
+    }
+    const paper = buildMockPaper(QUESTION_BANK, { seed: 2026 });
+    assert(paper.length === EXAM_RULES.total, '模拟卷应为 100 题');
+    assert(paper.filter((q) => q.type === 'judge').length === 70, '判断题应为 70 道');
+    assert(paper.filter((q) => q.type === 'single').length === 30, '单选题应为 30 道');
+    assert(paper.every((q) => q.type !== 'multi'), '模拟卷不应包含多选题');
+  });
+
+  run('考证判分：80 分合格线、未答计错、多选严格判分', () => {
+    const paper = buildMockPaper(QUESTION_BANK, { seed: 7 });
+    const all = Object.fromEntries(paper.map((q) => [q.id, q.answer]));
+    const full = gradeExam(paper, all);
+    assert(full.score === 100 && full.passed === true, '全对应为 100 分合格');
+    const eighty = Object.fromEntries(paper.slice(0, 80).map((q) => [q.id, q.answer]));
+    const r80 = gradeExam(paper, eighty);
+    assert(r80.score === 80 && r80.passed === true && r80.blank === 20, '80 分应为合格且 20 题未答');
+    const seventyNine = Object.fromEntries(paper.slice(0, 79).map((q) => [q.id, q.answer]));
+    assert(gradeExam(paper, seventyNine).passed === false, '79 分应为不合格');
+    const multi = QUESTION_BANK.find((q) => q.type === 'multi' && q.answer.length >= 3);
+    assert(isCorrect(multi, multi.answer) === true, '多选全对应判对');
+    assert(isCorrect(multi, multi.answer.slice(0, -1)) === false, '多选少选应判错');
   });
 
   return {

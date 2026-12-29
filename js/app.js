@@ -3,10 +3,12 @@ import { solveCircuit } from '../src/engine/circuit.js';
 import { renderCircuitSVG, escapeHtml } from './renderer.js';
 import { Simulator } from './simulator.js';
 import { renderTutorialsPage, renderDocsPage, initTestsPage } from './pages.js';
+import { initExamPage, getExamState } from './exam.js';
 
-const VALID_ROUTES = new Set(['home', 'sim', 'tutorials', 'docs', 'tests']);
+const VALID_ROUTES = new Set(['home', 'sim', 'tutorials', 'docs', 'exam', 'tests']);
 let simulator = null;
 let testsInitialized = false;
+let examInitialized = false;
 
 function currentRoute() {
   const h = (location.hash || '#home').slice(1).split(/[/?]/)[0];
@@ -23,6 +25,10 @@ function applyRoute() {
   if (route === 'tests' && !testsInitialized) {
     testsInitialized = true;
     initTestsPage();
+  }
+  if (route === 'exam' && !examInitialized) {
+    examInitialized = true;
+    initExamPage();
   }
   // 从锚点滚动到具体教程块
   if (location.hash.startsWith('#tutorials') && pendingTutAnchor) {
@@ -115,4 +121,4 @@ window.addEventListener('hashchange', applyRoute);
 applyRoute();
 
 // 暴露给自动化测试调试用（只读入口）
-window.__wiringLab = { get simulator() { return simulator; }, getScenario, escapeHtml };
+window.__wiringLab = { get simulator() { return simulator; }, getScenario, escapeHtml, get exam() { return { state: getExamState() }; } };
