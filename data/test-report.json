@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-29T05:58:44.129Z",
+  "generatedAt": "2026-12-29T07:15:16.676Z",
   "unit": {
-    "total": 92,
-    "passed": 92,
+    "total": 117,
+    "passed": 117,
     "failed": 0,
     "suites": [
       {
@@ -10,27 +10,27 @@
         "cases": [
           {
             "name": "标准接线：开关闭合时灯亮且两端电压为 220V",
-            "durationMs": 4.361000000000001,
+            "durationMs": 15.827,
             "pass": true
           },
           {
             "name": "标准接线：开关断开时灯灭",
-            "durationMs": 0.6579999999999999,
+            "durationMs": 0.8989999999999999,
             "pass": true
           },
           {
             "name": "断路器分闸后灯泡熄灭",
-            "durationMs": 0.9470000000000001,
+            "durationMs": 4.112,
             "pass": true
           },
           {
             "name": "缺少零线回路时灯不亮",
-            "durationMs": 0.554,
+            "durationMs": 1.123,
             "pass": true
           },
           {
             "name": "开关接零线：功能上虽能开关灯，但断开时触发“控零不控火”安全警告",
-            "durationMs": 0.6819999999999999,
+            "durationMs": 2.047,
             "pass": true
           }
         ]
@@ -40,17 +40,17 @@
         "cases": [
           {
             "name": "火线与零线直连触发短路标志",
-            "durationMs": 0.33399999999999996,
+            "durationMs": 0.621,
             "pass": true
           },
           {
             "name": "evaluateWithProtection 自动将跳闸断路器断开并清除输出电压",
-            "durationMs": 0.919,
+            "durationMs": 1.633,
             "pass": true
           },
           {
             "name": "火线对保护地 PE 短路同样触发跳闸",
-            "durationMs": 1.42,
+            "durationMs": 3.942,
             "pass": true
           }
         ]
@@ -60,27 +60,27 @@
         "cases": [
           {
             "name": "标准接线的 4 组真值表满足完美双控逻辑（2 亮 2 灭，任意单键翻转灯态）",
-            "durationMs": 2.055,
+            "durationMs": 2.835,
             "pass": true
           },
           {
             "name": "交叉联络线接法（L1-L2, L2-L1）同样满足完美双控逻辑",
-            "durationMs": 2.0439999999999996,
+            "durationMs": 2.065,
             "pass": true
           },
           {
             "name": "漏接一根联络线时双控失效",
-            "durationMs": 0.9470000000000001,
+            "durationMs": 1.053,
             "pass": true
           },
           {
             "name": "火线误接到 K1 的 L1 而非公共端 L 时双控失效",
-            "durationMs": 0.732,
+            "durationMs": 0.816,
             "pass": true
           },
           {
             "name": "顺序点击 K1、K2 各两次，灯状态依次翻转并回到初始态",
-            "durationMs": 2.233,
+            "durationMs": 2.2889999999999997,
             "pass": true
           }
         ]
@@ -90,17 +90,17 @@
         "cases": [
           {
             "name": "标准接线的 8 组真值表满足完美三控逻辑（4 亮 4 灭，任意单键翻转灯态）",
-            "durationMs": 4.615,
+            "durationMs": 3.406,
             "pass": true
           },
           {
             "name": "中途开关第二组联络线错接到同一端导致三控失效",
-            "durationMs": 1.415,
+            "durationMs": 2.246,
             "pass": true
           },
           {
             "name": "缺少零线时无论 8 种开关组合如何均不亮且无短路",
-            "durationMs": 1.171,
+            "durationMs": 1.2550000000000001,
             "pass": true
           }
         ]
@@ -110,27 +110,27 @@
         "cases": [
           {
             "name": "标准并联：三个插座均为 220V、极性正确、可靠接地且无警告",
-            "durationMs": 0.585,
+            "durationMs": 0.7829999999999999,
             "pass": true
           },
           {
             "name": "插座负载独立：关闭插座 2 负载，插座 1 和插座 3 仍正常供电",
-            "durationMs": 0.34,
+            "durationMs": 0.439,
             "pass": true
           },
           {
             "name": "错误串联三个插座：每个插座仅分得约 73V（220/3），无法正常工作",
-            "durationMs": 5.188,
+            "durationMs": 0.504,
             "pass": true
           },
           {
             "name": "插座火零接反：电压虽为 220V，但报极性接反警告",
-            "durationMs": 1.414,
+            "durationMs": 0.348,
             "pass": true
           },
           {
             "name": "插座未接地线 PE：正常供电但提示接地缺失警告",
-            "durationMs": 0.437,
+            "durationMs": 1.466,
             "pass": true
           }
         ]
@@ -140,17 +140,17 @@
         "cases": [
           {
             "name": "标准接线的 16 组真值表满足完美四控逻辑（8 亮 8 灭，任意单键翻转灯态）",
-            "durationMs": 4.681,
+            "durationMs": 3.827,
             "pass": true
           },
           {
             "name": "两个中途开关之间漏接一根联络线时四控失效",
-            "durationMs": 2.614,
+            "durationMs": 3.906,
             "pass": true
           },
           {
             "name": "四控中途开关数量公式：4 控 = 2 个双控 + 2 个中途开关",
-            "durationMs": 0.325,
+            "durationMs": 0.27099999999999996,
             "pass": true
           }
         ]
@@ -160,22 +160,22 @@
         "cases": [
           {
             "name": "标准接线的 4 组真值表：两盏灯各亮 2 行且独立受控",
-            "durationMs": 1.078,
+            "durationMs": 2.25,
             "pass": true
           },
           {
             "name": "拨动左键只改变灯1，拨动右键只改变灯2",
-            "durationMs": 5.633,
+            "durationMs": 0.9269999999999999,
             "pass": true
           },
           {
             "name": "两盏灯误接到同一个出线端 L11 时双联逻辑失效",
-            "durationMs": 1.0759999999999998,
+            "durationMs": 0.757,
             "pass": true
           },
           {
             "name": "漏接 L1→L2 短并线时第二盏灯永远不亮，逻辑判定失败",
-            "durationMs": 1.305,
+            "durationMs": 1.75,
             "pass": true
           }
         ]
@@ -185,17 +185,17 @@
         "cases": [
           {
             "name": "标准接线：开关控灯且插座始终 220V，逻辑判定通过",
-            "durationMs": 0.969,
+            "durationMs": 1.7049999999999998,
             "pass": true
           },
           {
             "name": "插座误接在开关出线 L1 上：灯灭时插座失电，逻辑判定失败",
-            "durationMs": 0.629,
+            "durationMs": 0.587,
             "pass": true
           },
           {
             "name": "开关闭合时插座与灯同时正常工作，但诊断仍能发现 PE 缺失",
-            "durationMs": 0.431,
+            "durationMs": 0.54,
             "pass": true
           }
         ]
@@ -205,47 +205,47 @@
         "cases": [
           {
             "name": "标准接线无漏电：漏保合闸、剩余电流为 0、两个插座 220V 且可靠接地",
-            "durationMs": 0.841,
+            "durationMs": 1.2049999999999998,
             "pass": true
           },
           {
             "name": "插座1 漏电故障：约 100mA 剩余电流超过 30mA，判定应跳闸",
-            "durationMs": 0.506,
+            "durationMs": 0.622,
             "pass": true
           },
           {
             "name": "evaluateWithProtection 自动跳闸：漏保断开、下游两插座失电并记录跳闸电流",
-            "durationMs": 0.9430000000000001,
+            "durationMs": 1.02,
             "pass": true
           },
           {
             "name": "插座2 漏电同样使漏保跳闸，两个插座同时断电",
-            "durationMs": 0.714,
+            "durationMs": 0.763,
             "pass": true
           },
           {
             "name": "漏电故障未排除时合闸复位会再次跳闸；清除故障后复位成功",
-            "durationMs": 1.6119999999999999,
+            "durationMs": 1.696,
             "pass": true
           },
           {
             "name": "PE 未接地时漏电：无法形成剩余电流通路，漏保不动作但报外壳带电警告",
-            "durationMs": 2.182,
+            "durationMs": 0.796,
             "pass": true
           },
           {
             "name": "插座 L 绕过漏保直接接电源 L：漏电不受保护，漏保不会跳闸并告警",
-            "durationMs": 1.592,
+            "durationMs": 0.79,
             "pass": true
           },
           {
             "name": "漏保进出线接反时报警，但漏电仍在其保护范围内并可跳闸",
-            "durationMs": 0.6859999999999999,
+            "durationMs": 0.812,
             "pass": true
           },
           {
             "name": "漏保手动分闸后下游插座失电，剩余电流归零",
-            "durationMs": 0.444,
+            "durationMs": 0.525,
             "pass": true
           }
         ]
@@ -255,42 +255,42 @@
         "cases": [
           {
             "name": "场景 single 预设导线引用的端子全部合法",
-            "durationMs": 0.888,
+            "durationMs": 0.752,
             "pass": true
           },
           {
             "name": "场景 double 预设导线引用的端子全部合法",
-            "durationMs": 0.17300000000000001,
+            "durationMs": 0.292,
             "pass": true
           },
           {
             "name": "场景 triple 预设导线引用的端子全部合法",
-            "durationMs": 0.359,
+            "durationMs": 0.40299999999999997,
             "pass": true
           },
           {
             "name": "场景 fourWay 预设导线引用的端子全部合法",
-            "durationMs": 0.27099999999999996,
+            "durationMs": 0.214,
             "pass": true
           },
           {
             "name": "场景 dualGang 预设导线引用的端子全部合法",
-            "durationMs": 0.614,
+            "durationMs": 0.183,
             "pass": true
           },
           {
             "name": "场景 switchSocket 预设导线引用的端子全部合法",
-            "durationMs": 0.147,
+            "durationMs": 0.166,
             "pass": true
           },
           {
             "name": "场景 sockets 预设导线引用的端子全部合法",
-            "durationMs": 0.15,
+            "durationMs": 0.16899999999999998,
             "pass": true
           },
           {
             "name": "场景 rcd 预设导线引用的端子全部合法",
-            "durationMs": 0.13999999999999999,
+            "durationMs": 0.155,
             "pass": true
           },
           {
@@ -305,12 +305,12 @@
         "cases": [
           {
             "name": "理论机考：判断 70 + 单选 30，100 分制，80 分合格，120 分钟",
-            "durationMs": 2.46,
+            "durationMs": 3.96,
             "pass": true
           },
           {
             "name": "可复现随机数与洗牌：同种子结果一致且不修改原数组",
-            "durationMs": 0.7919999999999999,
+            "durationMs": 1.091,
             "pass": true
           }
         ]
@@ -320,17 +320,17 @@
         "cases": [
           {
             "name": "共 14 章，章节 id 唯一且与题库章节一致",
-            "durationMs": 0.47800000000000004,
+            "durationMs": 0.6,
             "pass": true
           },
           {
             "name": "每章均有标题、摘要与实质内容（列表 / 步骤 / 表格 / 公式至少一种）",
-            "durationMs": 0.5670000000000001,
+            "durationMs": 1.597,
             "pass": true
           },
           {
             "name": "考证指南包含证书对比、报考条件、考试规则、2026 新规与实操四科目",
-            "durationMs": 0.266,
+            "durationMs": 0.5810000000000001,
             "pass": true
           }
         ]
@@ -340,17 +340,17 @@
         "cases": [
           {
             "name": "题库总量与题型分布满足模拟组卷需要（判断 ≥70、单选 ≥30）",
-            "durationMs": 0.796,
+            "durationMs": 0.9940000000000001,
             "pass": true
           },
           {
             "name": "每道题字段合法：id 唯一、章节存在、题型合法、选项与答案匹配、有解析",
-            "durationMs": 5.516,
+            "durationMs": 3.807,
             "pass": true
           },
           {
             "name": "每个章节都有足够题目（≥5 道），覆盖全部 14 章",
-            "durationMs": 0.6719999999999999,
+            "durationMs": 0.778,
             "pass": true
           }
         ]
@@ -360,22 +360,22 @@
         "cases": [
           {
             "name": "模拟试卷：70 判断 + 30 单选，共 100 题，无多选、无重复",
-            "durationMs": 1.004,
+            "durationMs": 1.603,
             "pass": true
           },
           {
             "name": "模拟试卷：同种子可复现、不同种子题目不同",
-            "durationMs": 1.387,
+            "durationMs": 1.767,
             "pass": true
           },
           {
             "name": "练习组卷：按章节、题型、错题 id、数量限制筛选",
-            "durationMs": 2.983,
+            "durationMs": 0.708,
             "pass": true
           },
           {
             "name": "filterQuestions 支持全部章节 / 全部题型",
-            "durationMs": 0.444,
+            "durationMs": 0.432,
             "pass": true
           }
         ]
@@ -385,32 +385,32 @@
         "cases": [
           {
             "name": "单选 / 判断题：答案一致才得分",
-            "durationMs": 0.53,
+            "durationMs": 0.6920000000000001,
             "pass": true
           },
           {
             "name": "多选题：少选、多选、错选均不得分（严格判分）",
-            "durationMs": 0.342,
+            "durationMs": 0.253,
             "pass": true
           },
           {
             "name": "normalizeAnswer 去重、排序并过滤非法值",
-            "durationMs": 0.23399999999999999,
+            "durationMs": 0.157,
             "pass": true
           },
           {
             "name": "判卷：全对 100 分合格；80 分压线合格；79 分不合格",
-            "durationMs": 3.285,
+            "durationMs": 3.4520000000000004,
             "pass": true
           },
           {
             "name": "判卷：答错计入 wrong、未答计入 blank、按题型统计正确率",
-            "durationMs": 2.807,
+            "durationMs": 1.9989999999999999,
             "pass": true
           },
           {
             "name": "判卷：支持 Map 形式的答案，空试卷不判合格",
-            "durationMs": 0.48000000000000004,
+            "durationMs": 0.528,
             "pass": true
           }
         ]
@@ -420,22 +420,152 @@
         "cases": [
           {
             "name": "recordWrong 累加错误次数且不修改原对象",
-            "durationMs": 0.391,
+            "durationMs": 0.49799999999999994,
             "pass": true
           },
           {
             "name": "removeWrong 移除指定错题且对不存在的 id 幂等",
-            "durationMs": 0.265,
+            "durationMs": 0.371,
             "pass": true
           },
           {
             "name": "pickWrongIds 按章节 / 题型筛选错题",
-            "durationMs": 0.424,
+            "durationMs": 0.79,
             "pass": true
           },
           {
             "name": "formatClock 格式化为 mm:ss",
-            "durationMs": 0.215,
+            "durationMs": 0.281,
+            "pass": true
+          }
+        ]
+      },
+      {
+        "name": "电工实操实训规则与电机控制逻辑",
+        "cases": [
+          {
+            "name": "实操四科目元数据：权重 20/20/40/20 合计 100，均含否决项与口诀",
+            "durationMs": 6.301,
+            "pass": true
+          },
+          {
+            "name": "万用表：交流 220V 用 750V 挡测量正确，200V 小量程超量程告警",
+            "durationMs": 0.87,
+            "pass": true
+          },
+          {
+            "name": "万用表：带电电阻/蜂鸣测量给出危险拦截",
+            "durationMs": 0.292,
+            "pass": true
+          },
+          {
+            "name": "万用表：交直流挡位选错不误判“无电”，直流电池反接读负值",
+            "durationMs": 0.5469999999999999,
+            "pass": true
+          },
+          {
+            "name": "万用表：电阻与蜂鸣档测量阻值/开路/导通",
+            "durationMs": 0.39,
+            "pass": true
+          },
+          {
+            "name": "钳形电流表：钳一根、钳两根抵消、绕匝放大与钳口未闭合",
+            "durationMs": 0.6930000000000001,
+            "pass": true
+          },
+          {
+            "name": "兆欧表步骤：断电在摇测之前、放电在最后一步",
+            "durationMs": 0.479,
+            "pass": true
+          },
+          {
+            "name": "安全工器具与标示牌：数据完整、悬挂场景判题正确",
+            "durationMs": 0.7150000000000001,
+            "pass": true
+          },
+          {
+            "name": "隐患排除 3 个场景：各 8 处隐患 + 4 处合规干扰项，坐标均在画布内",
+            "durationMs": 0.717,
+            "pass": true
+          },
+          {
+            "name": "隐患点击与评分：防重复计数、误报合规项扣分、全对无误报合格",
+            "durationMs": 1.0959999999999999,
+            "pass": true
+          },
+          {
+            "name": "电动机单向带点动：启动自锁保持、停止按钮解除、按住点动松开即停",
+            "durationMs": 1.1720000000000002,
+            "pass": true
+          },
+          {
+            "name": "电动机故障注入：缺自锁松手即停；点动常闭短接松手不停",
+            "durationMs": 0.283,
+            "pass": true
+          },
+          {
+            "name": "电动机热继电器过载跳闸与复位后重新启动",
+            "durationMs": 0.232,
+            "pass": true
+          },
+          {
+            "name": "电动机正反转标准接线：自锁、运行中直接切换反转、总停",
+            "durationMs": 0.281,
+            "pass": true
+          },
+          {
+            "name": "正反转互锁：标准接线同时按两启动按钮也不短路；无按钮互锁不能直接换向",
+            "durationMs": 0.29500000000000004,
+            "pass": true
+          },
+          {
+            "name": "正反转双重互锁均被短接：同时吸合造成相间短路、QF 跳闸且锁存告警，复位后恢复",
+            "durationMs": 0.28200000000000003,
+            "pass": true
+          },
+          {
+            "name": "KM2 未换相故障：反转接触器吸合但电机仍正转并给出提示",
+            "durationMs": 0.224,
+            "pass": true
+          },
+          {
+            "name": "故障诊断题库选项与答案索引匹配",
+            "durationMs": 0.247,
+            "pass": true
+          },
+          {
+            "name": "单相电能表接线：1、3 进 2、4 出正确，进出反接反转或计量异常",
+            "durationMs": 0.5820000000000001,
+            "pass": true
+          },
+          {
+            "name": "电流互感器：二次开路触发高压危险，未接地告警，正常接法通过",
+            "durationMs": 0.328,
+            "pass": true
+          },
+          {
+            "name": "导线连接三种工艺步骤数据完整",
+            "durationMs": 0.244,
+            "pass": true
+          },
+          {
+            "name": "配电柜停电与送电操作票：正确顺序通关，违章顺序触发否决项",
+            "durationMs": 0.941,
+            "pass": true
+          },
+          {
+            "name": "临时用电 TN-S 配置：默认规范，违规项逐项识别",
+            "durationMs": 0.535,
+            "pass": true
+          },
+          {
+            "name": "触电急救步骤与灭火器选择：带电用水/泡沫危险，CO₂/干粉正确",
+            "durationMs": 0.43,
+            "pass": true
+          },
+          {
+            "name": "CPR 按压节奏评估：109 次/分合格，过慢过快均提示纠正",
+            "durationMs": 1.9819999999999998,
             "pass": true
           }
         ]
@@ -445,22 +575,22 @@
         "cases": [
           {
             "name": "提供入门 / 标准 / 真实施工三档难度，默认“标准”",
-            "durationMs": 3.081,
+            "durationMs": 3.443,
             "pass": true
           },
           {
             "name": "入门难度：不显示线槽、智能配色、端子彩色提示、面板已装",
-            "durationMs": 0.294,
+            "durationMs": 0.318,
             "pass": true
           },
           {
             "name": "标准难度：显示线槽并沿线槽走线，面板已装、智能配色",
-            "durationMs": 0.242,
+            "durationMs": 0.587,
             "pass": true
           },
           {
             "name": "真实施工难度：线槽 + 先走线后装面板 + 手动选色 + 线色验收",
-            "durationMs": 0.27999999999999997,
+            "durationMs": 0.331,
             "pass": true
           }
         ]
@@ -470,47 +600,47 @@
         "cases": [
           {
             "name": "颜色归类：红/蓝/黄绿/黄/绿/白与未知颜色",
-            "durationMs": 1.072,
+            "durationMs": 1.8519999999999999,
             "pass": true
           },
           {
             "name": "八个场景的标准预设导线颜色全部符合规范（验收零告警）",
-            "durationMs": 2.438,
+            "durationMs": 3.534,
             "pass": true
           },
           {
             "name": "推荐线色：火线进开关红、控制线到灯黄、零线回电源蓝、PE 黄绿",
-            "durationMs": 0.632,
+            "durationMs": 0.781,
             "pass": true
           },
           {
             "name": "双联开关 L1→L2 短并线推荐红色火线，出线到灯推荐黄色控制线",
-            "durationMs": 0.578,
+            "durationMs": 0.635,
             "pass": true
           },
           {
             "name": "双控联络线：同路第一路黄、第二路绿，交叉接法黄绿均可",
-            "durationMs": 0.599,
+            "durationMs": 0.6489999999999999,
             "pass": true
           },
           {
             "name": "中途开关两侧同名触点属于同一路：L11 与 L1 同为第一路，L21 与 L2 同为第二路",
-            "durationMs": 0.641,
+            "durationMs": 0.805,
             "pass": true
           },
           {
             "name": "线色验收：蓝线接火线、红线接零线都会被判为不规范",
-            "durationMs": 0.752,
+            "durationMs": 2.028,
             "pass": true
           },
           {
             "name": "把黄绿双色地线挪作火线使用会被线色验收告警",
-            "durationMs": 1.477,
+            "durationMs": 0.5339999999999999,
             "pass": true
           },
           {
             "name": "describeTerminal 输出“器件名·端子标识”，便于告警定位",
-            "durationMs": 0.315,
+            "durationMs": 0.33799999999999997,
             "pass": true
           }
         ]
@@ -520,148 +650,173 @@
         "cases": [
           {
             "name": "主线槽位于画布底部且主线槽 / 落线槽的所有线道都落在槽体内部",
-            "durationMs": 0.46799999999999997,
+            "durationMs": 0.578,
             "pass": true
           },
           {
             "name": "所有器件的接线端子统一位于器件底部同一横排，多端子器件等距、左右对称排布",
-            "durationMs": 0.751,
+            "durationMs": 0.962,
             "pass": true
           },
           {
             "name": "四端子器件端子顺序符合接线逻辑：中途开关进出分组、双联左右分组、漏保进出线分组",
-            "durationMs": 0.417,
+            "durationMs": 0.619,
             "pass": true
           },
           {
             "name": "每个端子正下方都有独立落线槽，直落主线槽中心线",
-            "durationMs": 1.718,
+            "durationMs": 3.563,
             "pass": true
           },
           {
             "name": "八个场景标准导线路径为“端子垂直落下 → 主线槽水平 → 垂直升到目标端子”的正交线且不越界",
-            "durationMs": 12.731,
+            "durationMs": 6.074999999999999,
             "pass": true
           },
           {
             "name": "同一端子上的多根导线分配不同落线偏移，不会完全重叠",
-            "durationMs": 1.4989999999999999,
+            "durationMs": 1.1440000000000001,
             "pass": true
           },
           {
             "name": "非法 / 未知端子导线不会生成路径，也不会抛错",
-            "durationMs": 0.32699999999999996,
+            "durationMs": 0.356,
             "pass": true
           },
           {
             "name": "simplifyOrthogonal 合并重复点与共线点，roundedPolylineD 生成圆角折线",
-            "durationMs": 0.477,
+            "durationMs": 0.5379999999999999,
             "pass": true
           }
         ]
       }
     ],
-    "durationMs": 485
+    "durationMs": 647
   },
   "e2e": {
-    "total": 20,
-    "passed": 20,
+    "total": 25,
+    "passed": 25,
     "failed": 0,
     "cases": [
       {
         "name": "首页加载并展示 8 个电路场景卡片与实时预览图",
         "pass": true,
-        "durationMs": 48
+        "durationMs": 151
       },
       {
         "name": "一灯单控：点击接线柱手动连线并拨动开关控制灯泡",
         "pass": true,
-        "durationMs": 1671
+        "durationMs": 1955
       },
       {
         "name": "一灯双控：拖拽连线方式完成 5 根导线并验证 4 态真值表",
         "pass": true,
-        "durationMs": 1589
+        "durationMs": 1634
       },
       {
         "name": "一灯三控：8 态真值表高亮当前行且中途开关可翻转灯态",
         "pass": true,
-        "durationMs": 180
+        "durationMs": 251
       },
       {
         "name": "一灯四控：16 态真值表与中途开关联动翻转灯态",
         "pass": true,
-        "durationMs": 186
+        "durationMs": 403
       },
       {
         "name": "两开单控（双联）：左右翘板分别独立控制两盏灯",
         "pass": true,
-        "durationMs": 211
+        "durationMs": 370
       },
       {
         "name": "分步接线教程：目标端子高亮、手动连线自动打勾并推进步骤",
         "pass": true,
-        "durationMs": 439
+        "durationMs": 644
       },
       {
         "name": "一开五孔插座：开关控灯且插座保持常通 220V",
         "pass": true,
-        "durationMs": 239
+        "durationMs": 279
       },
       {
         "name": "一条线三个插座：并联检测、短接自动跳闸、Delete 删线并合闸复位",
         "pass": true,
-        "durationMs": 494
+        "durationMs": 501
       },
       {
         "name": "三个插座串联误接时电压分压约为 73V 并在界面告警",
         "pass": true,
-        "durationMs": 302
+        "durationMs": 291
       },
       {
         "name": "漏电保护插座回路：漏电跳闸、带故障复位失败、清除故障后复位与 T 测试",
         "pass": true,
-        "durationMs": 881
+        "durationMs": 745
       },
       {
         "name": "标准难度：墙面线槽环境渲染，导线沿线槽正交敷设并保留原有线色",
         "pass": true,
-        "durationMs": 180
+        "durationMs": 174
       },
       {
         "name": "真实施工难度：底盒走线、手动选色、线色验收、安装面板后通电测试",
         "pass": true,
-        "durationMs": 951
+        "durationMs": 867
       },
       {
         "name": "真实施工分步教程：走线完成后先安装面板，再自动验证逻辑",
         "pass": true,
-        "durationMs": 1027
+        "durationMs": 1042
       },
       {
         "name": "图文教程与详细文档页完整渲染（原理图/实物接线图/表格）",
         "pass": true,
-        "durationMs": 708
+        "durationMs": 604
       },
       {
         "name": "电工考证页：考证指南、14 章知识手册与章节切换",
         "pass": true,
-        "durationMs": 1112
+        "durationMs": 1245
       },
       {
         "name": "章节练习：即时判分显示解析，答错自动进入错题本",
         "pass": true,
-        "durationMs": 527
+        "durationMs": 574
       },
       {
         "name": "模拟考试：70+30 组卷、答题卡、二次确认交卷与 80 分合格判定",
         "pass": true,
-        "durationMs": 3979
+        "durationMs": 4441
+      },
+      {
+        "name": "电工实操页：顶部导航、5 标签与考证专区交叉入口",
+        "pass": true,
+        "durationMs": 704
+      },
+      {
+        "name": "实操科目一：万用表超量程与带电测电阻危险拦截、钳形表两根线抵消",
+        "pass": true,
+        "durationMs": 1216
+      },
+      {
+        "name": "实操科目二：看图找隐患点击计分、误报合规项与重置",
+        "pass": true,
+        "durationMs": 128
+      },
+      {
+        "name": "实操科目三电动机：启动自锁、停止、点动、正反转切换与缺互锁短路跳闸",
+        "pass": true,
+        "durationMs": 2176
+      },
+      {
+        "name": "实操停送电操作票、灭火器选择与灭火步骤、CPR 按压计数",
+        "pass": true,
+        "durationMs": 2911
       },
       {
         "name": "测试报告页浏览器实时自检全部通过",
         "pass": true,
-        "durationMs": 387
+        "durationMs": 417
       },
       {
         "name": "全流程运行无未捕获 JS 异常",

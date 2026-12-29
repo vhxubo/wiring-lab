@@ -445,6 +445,111 @@ export async function runE2E({ headless = true, artifactsDir = null } = {}) {
     if (wrongAfterReload < wrongMin) throw new Error(`刷新后错题本丢失: ${wrongAfterReload} < ${wrongMin}`);
   });
 
+  await record('电工实操页：顶部导航、5 标签与考证专区交叉入口', async () => {
+    await page.click('a[data-route="practical"]');
+    await page.waitForSelector('#page-practical.active');
+    await page.waitForSelector('.prac-veto-box');
+    const tabCount = await page.locator('#practical-tabs .exam-tab').count();
+    if (tabCount !== 5) throw new Error(`实操标签数应为 5，实际 ${tabCount}`);
+    await page.goto(`${baseURL}/#exam`, { waitUntil: 'networkidle' });
+    await page.click('[data-exam-tab="guide"]');
+    await page.click('.prac-exam-link-card a[href="#practical/s3/motor"]');
+    await page.waitForSelector('#page-practical.active .motor-svg');
+    const sub = await page.evaluate(() => window.__wiringLab.practical.s3Sub);
+    if (sub !== 'motor') throw new Error(`深链子页未生效: ${sub}`);
+  });
+
+  await record('实操科目一：万用表超量程与带电测电阻危险拦截、钳形表两根线抵消', async () => {
+    await page.goto(`${baseURL}/#practical/s1`, { waitUntil: 'networkidle' });
+    await page.click('[data-mm-mode="acV"]');
+    await page.click('[data-mm-range="200"]');
+    let mmText = await page.locator('[data-testid="mm-result"]').textContent();
+    if (!mmText.includes('量程过小')) throw new Error(`超量程提示异常: ${mmText}`);
+    await page.click('[data-mm-mode="ohm"]');
+    mmText = await page.locator('[data-testid="mm-result"]').textContent();
+    if (!mmText.includes('严禁带电测量电阻')) throw new Error(`带电测电阻未拦截: ${mmText}`);
+    await page.click('[data-s1-sub="clamp"]');
+    await page.click('[data-clamp-wires="2"]');
+    const clampText = await page.locator('[data-testid="clamp-result"]').textContent();
+    if (!clampText.includes('≈ 0.00 A') || !clampText.includes('相互抵消')) throw new Error(`钳两根线结果异常: ${clampText}`);
+  });
+
+  await record('实操科目二：看图找隐患点击计分、误报合规项与重置', async () => {
+    await page.goto(`${baseURL}/#practical/s2`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.hazard-svg');
+    await page.locator('[data-hz-item="b-copper"] .hz-hit').click({ force: true });
+    let st = await page.evaluate(() => window.__wiringLab.practical.hzFound);
+    if (st !== 1) throw new Error(`点击隐患后计数应为 1，实际 ${st}`);
+    await page.locator('[data-hz-item="s-mcb"] .hz-hit').click({ force: true });
+    const sideText = await page.locator('.prac-hz-counts').textContent();
+    if (!sideText.includes('误报 1')) throw new Error(`误报计数异常: ${sideText}`);
+    await page.click('[data-hz-reset]');
+    st = await page.evaluate(() => window.__wiringLab.practical.hzFound);
+    if (st !== 0) throw new Error('重置后隐患计数未清零');
+  });
+
+  await record('实操科目三电动机：启动自锁、停止、点动、正反转切换与缺互锁短路跳闸', async () => {
+    await page.goto(`${baseURL}/#practical/s3/motor`, { waitUntil: 'networkidle' });
+    await page.click('[data-motor-mode="jog"]');
+    await page.click('[data-motor-press="start"]');
+    let txt = await page.locator('[data-testid="motor-status"]').textContent();
+    if (!txt.includes('正转运行中')) throw new Error(`SB2 启动未运行: ${txt}`);
+    await page.click('[data-motor-press="stop"]');
+    txt = await page.locator('[data-testid="motor-status"]').textContent();
+    if (!txt.includes('停止')) throw new Error(`SB1 未停止: ${txt}`);
+    await page.click('[data-motor-demo-jog]');
+    await page.waitForTimeout(200);
+    txt = await page.locator('[data-testid="motor-status"]').textContent();
+    if (!txt.includes('正转运行中')) throw new Error(`点动期间未转: ${txt}`);
+    await page.waitForTimeout(1500);
+    txt = await page.locator('[data-testid="motor-status"]').textContent();
+    if (!txt.includes('停止')) throw new Error(`点动松开未停: ${txt}`);
+    // 切换正反转
+    await page.click('[data-motor-mode="reverse"]');
+    await page.click('[data-motor-press="start"]');
+    await page.click('[data-motor-press="rev"]');
+    const km2 = await page.locator('[data-testid="motor-km2"]').textContent();
+    if (!km2.includes('吸合')) throw new Error(`反转未吸合: ${km2}`);
+    // 注入双重互锁短接故障
+    await page.selectOption('#motor-wiring-select', 'interlock-bypassed');
+    await page.click('[data-motor-both-press]');
+    await page.waitForSelector('[data-testid="motor-fault"]');
+    const faultTxt = await page.locator('[data-testid="motor-fault"]').textContent();
+    if (!faultTxt.includes('相间短路')) throw new Error(`未触发相间短路说明: ${faultTxt}`);
+  });
+
+  await record('实操停送电操作票、灭火器选择与灭火步骤、CPR 按压计数', async () => {
+    await page.goto(`${baseURL}/#practical/s3/seq`, { waitUntil: 'networkidle' });
+    await page.click('[data-ticket-action="load-qs"]');
+    let fb = await page.locator('[data-testid="ticket-feedback"]').textContent();
+    if (!fb.includes('否决项')) throw new Error(`带负荷拉刀闸未判否决: ${fb}`);
+    for (const id of ['cb-off', 'load-qs', 'src-qs', 'verify', 'ground', 'sign']) {
+      await page.click(`[data-ticket-action="${id}"]`);
+    }
+    const doneSteps = await page.locator('.prac-ticket-step.done').count();
+    if (doneSteps !== 6) throw new Error(`操作票完成步数异常: ${doneSteps}`);
+
+    await page.goto(`${baseURL}/#practical/s4/ext`, { waitUntil: 'networkidle' });
+    await page.click('[data-ext-agent="water"]');
+    const extFb = await page.locator('[data-testid="ext-result"]').textContent();
+    if (!extFb.includes('危险选择')) throw new Error(`带电用水未告警: ${extFb}`);
+    await page.click('[data-ext-agent="co2"]');
+    for (const k of ['提', '拔', '握', '压']) {
+      await page.click(`[data-ext-step="${k}"]`);
+    }
+    await page.waitForTimeout(100);
+    const svgText = await page.locator('.prac-grid-2').first().textContent();
+    if (!svgText.includes('火焰已扑灭')) throw new Error('完成提拔握压后未扑灭火焰');
+
+    await page.goto(`${baseURL}/#practical/s4/cpr`, { waitUntil: 'networkidle' });
+    for (let i = 0; i < 5; i++) {
+      await page.click('[data-cpr-press]');
+      await page.waitForTimeout(60);
+    }
+    const beat = await page.locator('[data-testid="cpr-beat"]').textContent();
+    if (beat.trim() !== '5') throw new Error(`CPR 按压计数异常: ${beat}`);
+  });
+
   await record('测试报告页浏览器实时自检全部通过', async () => {
     await page.goto(`${baseURL}/#tests`, { waitUntil: 'networkidle' });
     await page.click('#btn-run-browser-tests');

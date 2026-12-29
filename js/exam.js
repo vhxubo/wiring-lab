@@ -169,6 +169,16 @@ function renderGuide() {
         <h2>六、实操考试四个科目（100 分，80 分合格）</h2>
         ${renderTable(g.practical, 'exam-table')}
         <p class="mini-note">每个科目抽取 1 道考题，分值权重为 20%、20%、40%、20%；设有“否决项”的，否决项未通过则实际操作考核不合格。科目三 7 个操作项的详细接线要点见“知识手册 → 实操考核四大科目详解”。</p>
+        <div class="prac-exam-link-card">
+          <div><b>🧰 光看文字不够？进入「电工实操」互动实训与演示</b><p>万用表/兆欧表/钳形表模拟、现场看图找隐患、电动机自锁/点动/正反转通电演示与故障注入、停送电操作票演练、CPR 按压节拍与灭火器实操。</p></div>
+          <div class="btn-row">
+            <a href="#practical/s1" class="btn btn-sm">科目一仪表</a>
+            <a href="#practical/s2" class="btn btn-sm">科目二找隐患</a>
+            <a href="#practical/s3/motor" class="btn btn-sm">电动机控制</a>
+            <a href="#practical/s4" class="btn btn-sm">应急与灭火</a>
+            <a href="#practical" class="btn btn-primary">进入实操专区 →</a>
+          </div>
+        </div>
       </section>
 
       <section class="exam-card">
@@ -209,6 +219,7 @@ function renderSection(sec) {
       </div>`).join('')}</div>` : ''}
     ${sec.key ? `<div class="kb-key"><b>🎯 考点提示</b><ul>${sec.key.map((k) => `<li>${k}</li>`).join('')}</ul></div>` : ''}
     ${sec.mnemonic ? `<div class="kb-mnemonic"><b>🧠 记忆口诀</b><span>${sec.mnemonic}</span></div>` : ''}
+    ${sec.demo ? `<div class="btn-row kb-demo-links"><span class="mini-note">🔧 动手演示：</span>${(Array.isArray(sec.demo) ? sec.demo : [sec.demo]).map((d) => `<a class="btn btn-sm btn-primary" href="${d.href}">${d.label} →</a>`).join('')}</div>` : ''}
   </div>`;
 }
 
@@ -236,6 +247,7 @@ function renderKnowledge() {
           </div>
           <button class="btn btn-primary btn-sm" data-practice-chapter="${ch.id}">练本章 ${stat.total} 题 →</button>
         </div>
+        ${ch.id === 'practical' ? `<div class="prac-exam-link-card kb-prac-banner"><div><b>🧰 本章配套：电工实操互动实训与演示专区</b><p>包含电动机自锁/点动/正反转通电原理图（支持故障注入）、3 大现场看图找隐患、仪表测量模拟、操作票排序与急救灭火实操。</p></div><a href="#practical" class="btn btn-primary">打开实操实训 →</a></div>` : ''}
         ${ch.sections.map(renderSection).join('')}
         <div class="kb-foot">
           <button class="btn" data-kb-chapter="${KNOWLEDGE_CHAPTERS[(KNOWLEDGE_CHAPTERS.findIndex((c) => c.id === ch.id) + KNOWLEDGE_CHAPTERS.length - 1) % KNOWLEDGE_CHAPTERS.length].id}">← 上一章</button>
