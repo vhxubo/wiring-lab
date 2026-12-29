@@ -14,13 +14,14 @@ export const COLORS = {
   WHITE: '#eceff1',
 };
 
+// 导线色板：严格对应真实施工线色（红=火线、蓝=零线、黄绿双色=保护地线、黄=控制/第一联络线、绿=第二联络线）
 export const WIRE_PALETTE = [
-  { name: '红色(火线)', value: '#e53935' },
-  { name: '蓝色(零线)', value: '#1e88e5' },
-  { name: '黄绿(地线)', value: '#8bc34a' },
-  { name: '黄色(控制线)', value: '#fbc02d' },
-  { name: '绿色(联络线)', value: '#43a047' },
-  { name: '白色', value: '#eceff1' },
+  { name: '红色 · 火线 L', short: '红', family: 'red', value: '#e53935' },
+  { name: '蓝色 · 零线 N', short: '蓝', family: 'blue', value: '#1e88e5' },
+  { name: '黄绿双色 · 保护地线 PE', short: '黄绿', family: 'pe', value: '#8bc34a' },
+  { name: '黄色 · 控制线 / 第一联络线', short: '黄', family: 'yellow', value: '#fbc02d' },
+  { name: '绿色 · 第二联络线', short: '绿', family: 'green', value: '#43a047' },
+  { name: '白色 · 备用线', short: '白', family: 'white', value: '#eceff1' },
 ];
 
 export const COMPONENT_DEFS = {

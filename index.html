@@ -68,6 +68,11 @@
       <pattern id="gridPattern" width="28" height="28" patternUnits="userSpaceOnUse">
         <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#dfe7ee" stroke-width="1"/>
       </pattern>
+      <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#f9fbfd"/>
+        <stop offset="55%" stop-color="#f2f6fa"/>
+        <stop offset="100%" stop-color="#e7eef5"/>
+      </linearGradient>
     </defs>
   </svg>
   <header class="site-header">
@@ -90,9 +95,9 @@
     <section id="page-home" class="page">
       <div class="hero">
         <div class="hero-text">
-          <div class="hero-tag">纯浏览器实时物理求解 · 支持自由手动连线 · 分步实训教学</div>
+          <div class="hero-tag">纯浏览器实时物理求解 · 三档接线难度 · 线槽真实施工环境 · 分步实训教学</div>
           <h1>在线学会家庭照明与插座接线</h1>
-          <p>覆盖<b>一灯单控、双控、三控、四控（中途开关）</b>、<b>两开单控双联</b>、<b>一开五孔插座</b>、<b>三插座并联</b>与<b>30mA 漏电保护回路</b>八大场景。亲手连接火线、零线与地线，实时观察灯光明灭、16 态真值表、漏电剩余电流与短路/漏保自动跳闸。</p>
+          <p>覆盖<b>一灯单控、双控、三控、四控（中途开关）</b>、<b>两开单控双联</b>、<b>一开五孔插座</b>、<b>三插座并联</b>与<b>30mA 漏电保护回路</b>八大场景。墙面 PVC 线槽、原有线色（红/蓝/黄绿/黄/绿）真实还原，支持<b>入门 / 标准 / 真实施工</b>三档难度——真实施工必须<b>先沿线槽走线、手动选色，最后安装开关插座面板</b>再通电测试，实时观察灯光明灭、16 态真值表、漏电剩余电流与短路/漏保自动跳闸。</p>
           <div class="hero-actions">
             <a href="#sim" class="btn btn-primary btn-lg">进入仿真模拟 →</a>
             <a href="#tutorials" class="btn btn-lg">查看图文接线教程</a>
@@ -100,7 +105,7 @@
           </div>
           <div class="hero-metrics">
             <div><strong>8</strong><span>家庭电路场景</span></div>
-            <div><strong>49</strong><span>单元逻辑测试</span></div>
+            <div><strong>69</strong><span>单元逻辑测试</span></div>
             <div><strong>16 态</strong><span>四控真值表全验算</span></div>
             <div><strong>30mA</strong><span>漏电保护动作阈值</span></div>
           </div>
@@ -116,7 +121,7 @@
       <div class="home-cards" id="home-cards"></div>
 
       <div class="feature-grid">
-        <div class="feature-item"><h3>✍️ 全自由手动连线</h3><p>点击-点击或拖拽接线柱连线，支持导线改色、选中删除、双击删线、撤销与本地自动存档。电路通断完全由物理网络实时计算，而非写死动画。</p></div>
+        <div class="feature-item"><h3>✍️ 三档难度与线槽真实施工</h3><p>入门直连 / 标准线槽走线 / 真实施工三档难度：墙面主线槽、分支槽与底盒，导线沿槽敷设并保留原有线色；真实施工需手动选色、先走线后安装开关插座面板，线色不规范会被验收告警。</p></div>
         <div class="feature-item"><h3>🛡️ 短路与漏保双重保护</h3><p>火零/火地短接会触发断路器自动跳闸；插座“漏电故障”经约 100mA 入地，超过 30mA 时漏电保护器立即同时切断 L/N；自动识别控零、火零反接、PE 缺失与漏保旁路。</p></div>
         <div class="feature-item"><h3>📋 真值表自动判分</h3><p>枚举全部控制组合（单控 2 组、双控 4 组、三控 8 组、四控 16 组、双联 4 组），支持多灯独立控制与“插座常通”校验，实时判定接线逻辑是否正确。</p></div>
         <div class="feature-item"><h3>📚 完整教学闭环</h3><p>八大场景均含分步引导接线教程、标准电气符号原理图、1:1 实物接线图、常见故障排查表、详细原理文档与自动化测试报告。</p></div>
@@ -129,6 +134,7 @@
         <div id="scenario-tabs" class="scenario-tabs"></div>
         <div class="sim-actions">
           <button id="btn-tutorial" class="btn btn-primary">📘 分步接线教程</button>
+          <button id="btn-install-panels" class="btn btn-accent hidden" title="真实施工：完成线槽走线后把开关、插座、灯头面板安装到底盒上">🔧 安装开关插座面板</button>
           <button id="btn-auto-wire" class="btn" title="自动连接标准答案">⚡ 一键标准接线</button>
           <button id="btn-clear-wires" class="btn">🧹 清空导线</button>
           <button id="btn-undo" class="btn">↩ 撤销</button>
@@ -141,10 +147,12 @@
       <div class="sim-layout">
         <div class="sim-main">
           <div class="sim-subbar">
+            <div id="difficulty-bar" class="difficulty-bar"></div>
             <div id="wire-color-bar" class="wire-color-bar"></div>
             <label class="xray-toggle" title="在开关面板正面叠加显示内部触点通断原理"><input type="checkbox" id="chk-xray" /> 内部触点透视</label>
             <span class="canvas-hint-text">连线：点端子→点端子 或 拖拽连线 ｜ 双击删线</span>
           </div>
+          <div id="phase-strip" class="phase-strip hidden"></div>
           <div id="canvas-host" class="canvas-host" data-testid="canvas"></div>
           <div id="wire-toolbar" class="wire-toolbar hidden"></div>
           <div id="status-strip" class="status-strip"></div>

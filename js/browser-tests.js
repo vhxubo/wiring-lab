@@ -5,6 +5,8 @@ import {
   COLORS,
 } from '../src/engine/circuit.js';
 import { getScenario, presetWires, makeWire } from '../src/engine/scenarios.js';
+import { wireColorAdvice, checkWireColors, colorFamily } from '../src/engine/wiring.js';
+import { computeWireRoutes, TRUNK } from '../src/engine/trunking.js';
 
 export async function runBrowserTests() {
   const cases = [];
@@ -126,6 +128,45 @@ export async function runBrowserTests() {
     const reset = evaluateWithProtection(fixed, wires);
     assert(reset.result.rcdTrippedNow === false);
     assert(reset.result.sockets.c1.powered === true);
+  });
+
+  run('线色规范：八个场景标准预设导线颜色全部合规', () => {
+    const ids = ['single', 'double', 'triple', 'fourWay', 'dualGang', 'switchSocket', 'sockets', 'rcd'];
+    for (const id of ids) {
+      const { sc, components, wires } = load(id);
+      assert(checkWireColors(components, wires).length === 0, `${sc.id} 预设导线线色告警`);
+      for (const w of wires) {
+        const advice = wireColorAdvice(w.from, w.to, components);
+        assert(advice.acceptable.includes(colorFamily(w.color)), `${sc.id} ${w.from}→${w.to} 线色不符`);
+      }
+    }
+  });
+
+  run('线色验收：蓝线接火线会被判定为不规范并给出正确建议', () => {
+    const { components } = load('single');
+    const wires = [
+      makeWire('power', 'L', 's1', 'L', COLORS.N),
+      makeWire('s1', 'L1', 'lamp', 'L', COLORS.CTRL),
+      makeWire('power', 'N', 'lamp', 'N', COLORS.N),
+    ];
+    const issues = checkWireColors(components, wires);
+    assert(issues.length === 1, '应只检出 1 根线色错误');
+    assert(issues[0].expected === '红色火线', '火线应建议红色');
+    assert(issues[0].message.includes('应使用红色火线'), '告警信息缺少建议线色');
+  });
+
+  run('线槽走线：所有场景标准导线路径均经过主线槽且不超出画布', () => {
+    const ids = ['single', 'double', 'triple', 'fourWay', 'dualGang', 'switchSocket', 'sockets', 'rcd'];
+    for (const id of ids) {
+      const { components, wires } = load(id);
+      const routes = computeWireRoutes(components, wires);
+      assert(routes.size === wires.length, `${id} 存在未生成路径的导线`);
+      for (const [, r] of routes) {
+        assert(r.points.some((p) => p.y > TRUNK.y && p.y < TRUNK.y + TRUNK.h), `${id} 导线未经过主线槽`);
+        assert(r.points.every((p) => p.x >= 0 && p.x <= 1120 && p.y <= 520), `${id} 导线超出画布`);
+        assert(r.d.includes('Q') && !r.d.includes('C'), `${id} 导线应为带圆角的正交线槽路径`);
+      }
+    }
   });
 
   return {

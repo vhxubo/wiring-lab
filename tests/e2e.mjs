@@ -268,6 +268,84 @@ export async function runE2E({ headless = true, artifactsDir = null } = {}) {
     if ((await page.locator('.socket-verify-card.good').count()) !== 2) throw new Error('T 测试后复位未恢复供电');
   });
 
+  await record('标准难度：墙面线槽环境渲染，导线沿线槽正交敷设并保留原有线色', async () => {
+    await page.click('#difficulty-bar [data-difficulty="normal"]');
+    await page.click('.sc-tab[data-scenario="single"]');
+    await page.click('#btn-reset');
+    await page.click('#btn-auto-wire');
+    if ((await page.locator('#canvas-host .layer-trunk .trunk-main').count()) !== 1) throw new Error('缺少主线槽渲染');
+    if ((await page.locator('#canvas-host .trunk-branches rect').count()) < 3) throw new Error('缺少分支线槽渲染');
+    const wires = await page.evaluate(() => [...document.querySelectorAll('#canvas-host .wire-line')].map((el) => ({ d: el.getAttribute('d'), stroke: el.getAttribute('stroke') })));
+    if (wires.length !== 3) throw new Error(`单控应渲染 3 根导线，实际 ${wires.length}`);
+    if (!wires.every((w) => w.d.includes('Q') && !w.d.includes('C'))) throw new Error('导线未沿线槽正交敷设');
+    const strokes = wires.map((w) => w.stroke).sort().join(',');
+    const expected = ['#1e88e5', '#e53935', '#fdd835'].sort().join(',');
+    if (strokes !== expected) throw new Error(`导线原有线色异常: ${strokes}`);
+  });
+
+  await record('真实施工难度：底盒走线、手动选色、线色验收、安装面板后通电测试', async () => {
+    await page.click('#difficulty-bar [data-difficulty="real"]');
+    await page.click('.sc-tab[data-scenario="double"]');
+    await page.click('#btn-reset');
+    if ((await page.locator('#canvas-host .rough-box').count()) !== 3) throw new Error('真实施工走线阶段应显示 3 个底盒（K1/K2/灯头），配电箱保持安装');
+    if (!(await page.locator('#phase-chip').textContent()).includes('走线阶段')) throw new Error('缺少走线阶段状态提示');
+    if (!(await page.locator('#btn-install-panels').isVisible())) throw new Error('缺少安装面板按钮');
+    // 未选线色时连线应被拦截
+    await clickTerm('power:L');
+    await clickTerm('k1:L');
+    if ((await page.evaluate(() => window.__wiringLab.simulator.wires.length)) !== 0) throw new Error('未选线色不应成功连线');
+    // 选红色火线连接第一根
+    await page.click('#wire-color-bar [data-family="red"]');
+    await clickTerm('power:L');
+    await clickTerm('k1:L');
+    // 故意用蓝色连联络线 → 应出现线色告警角标与诊断
+    await page.click('#wire-color-bar [data-family="blue"]');
+    await clickTerm('k1:L1');
+    await clickTerm('k2:L1');
+    await page.waitForTimeout(60);
+    if ((await page.locator('#canvas-host .wire-color-badge').count()) !== 1) throw new Error('错色导线未显示告警角标');
+    if (!(await page.locator('#color-check-chip').textContent()).includes('线色不符')) throw new Error('状态条未提示线色不符');
+    // 安装面板 → 底盒变为面板并通电
+    await page.click('#btn-install-panels');
+    await page.waitForTimeout(80);
+    if ((await page.locator('#canvas-host .rough-box').count()) !== 0) throw new Error('安装面板后仍显示底盒');
+    if ((await page.locator('#canvas-host .layer-bodies [data-action="toggle"]').count()) < 2) throw new Error('安装面板后开关面板不可操作');
+    // 拆下面板回到走线阶段
+    await page.click('#btn-install-panels');
+    await page.waitForTimeout(60);
+    if ((await page.locator('#canvas-host .rough-box').count()) !== 3) throw new Error('拆下面板后未恢复底盒显示');
+    // 一键标准走线 + 安装面板 → 逻辑验证通过且灯亮
+    await page.click('#btn-auto-wire');
+    await page.click('#btn-install-panels');
+    await page.waitForTimeout(80);
+    if (!(await page.locator('#logic-verdict').textContent()).includes('接线逻辑正确')) throw new Error('真实施工标准走线安装后逻辑判定异常');
+    const lit = await page.evaluate(() => window.__wiringLab.simulator.result.lamps.lamp.lit);
+    if (!lit) throw new Error('安装面板通电后灯泡应点亮');
+    if ((await page.locator('#color-check-chip').count()) !== 0) throw new Error('标准走线不应存在线色告警');
+  });
+
+  await record('真实施工分步教程：走线完成后先安装面板，再自动验证逻辑', async () => {
+    await page.click('.sc-tab[data-scenario="double"]');
+    await page.click('#btn-tutorial');
+    await page.waitForSelector('#tutorial-step-info');
+    for (let i = 0; i < 5; i++) {
+      await page.click('#btn-hint-wire');
+      await page.waitForTimeout(50);
+    }
+    if ((await page.locator('#btn-tutorial-install').count()) !== 1) throw new Error('走线完成后应提示安装面板');
+    if ((await page.locator('#btn-auto-verify').count()) !== 0) throw new Error('面板未安装时不应直接验证');
+    await page.click('#btn-tutorial-install');
+    await page.waitForTimeout(80);
+    if ((await page.locator('#btn-auto-verify').count()) !== 1) throw new Error('安装面板后应出现自动验证按钮');
+    await page.click('#btn-auto-verify');
+    await page.waitForTimeout(60);
+    const toast = await page.locator('#toast').textContent();
+    if (!toast.includes('逻辑验证通过')) throw new Error(`自动验证提示异常: ${toast}`);
+    await page.click('#btn-exit-tutorial');
+    // 切回标准难度，避免影响后续用例
+    await page.click('#difficulty-bar [data-difficulty="normal"]');
+  });
+
   await record('图文教程与详细文档页完整渲染（原理图/实物接线图/表格）', async () => {
     await page.goto(`${baseURL}/#tutorials`, { waitUntil: 'networkidle' });
     if ((await page.locator('.tutorial-doc-card').count()) !== 8) throw new Error('教程卡片数量不为 8');
@@ -279,7 +357,7 @@ export async function runE2E({ headless = true, artifactsDir = null } = {}) {
   await record('测试报告页浏览器实时自检全部通过', async () => {
     await page.goto(`${baseURL}/#tests`, { waitUntil: 'networkidle' });
     await page.click('#btn-run-browser-tests');
-    await page.waitForFunction(() => document.querySelector('#browser-test-result')?.textContent.includes('12 / 12 通过'));
+    await page.waitForFunction(() => document.querySelector('#browser-test-result')?.textContent.includes('15 / 15 通过'));
   });
 
   await record('全流程运行无未捕获 JS 异常', async () => {

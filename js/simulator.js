@@ -2,10 +2,19 @@ import {
   COMPONENT_DEFS,
   WIRE_PALETTE,
   evaluateWithProtection,
+  solveCircuit,
   analyzeSwitchLogic,
   getSwitchBit,
 } from '../src/engine/circuit.js';
 import { SCENARIOS, getScenario, presetWires, makeWire } from '../src/engine/scenarios.js';
+import {
+  DIFFICULTIES,
+  DEFAULT_DIFFICULTY,
+  getDifficulty,
+  wireColorAdvice,
+  checkWireColors,
+  colorName,
+} from '../src/engine/wiring.js';
 import { renderCircuitSVG, wirePathD, escapeHtml } from './renderer.js';
 
 function stateCellLabel(type, st) {
@@ -20,21 +29,46 @@ function allDoneCheck(arr) {
 }
 
 const LS_PREFIX = 'wiringlab-v1-';
+const DIFF_STORAGE_KEY = 'wiringlab-difficulty-v1';
+/** 配电箱内的电源断路器与漏电保护器在真实施工开始前就已安装，其余器件（开关/插座/灯头）最后安装面板 */
+const ALWAYS_INSTALLED_TYPES = new Set(['power', 'rcd']);
 
 export class Simulator {
   constructor() {
     this.host = document.getElementById('canvas-host');
     this.scenarioId = 'single';
     this.selectedWireId = null;
-    this.selectedColor = null; // null = 智能配色
+    this.selectedColor = null; // null = 智能配色（真实施工难度下表示尚未选色）
     this.pendingTerm = null;
     this.dragState = null;
     this.history = [];
     this.tutorial = null; // { active, focusStep }
     this.logicCache = null;
     this.xray = false;
+    this.difficulty = this.loadDifficulty();
+    this.panelsInstalled = true;
     this.bindGlobalEvents();
     this.loadScenario('single');
+  }
+
+  loadDifficulty() {
+    try {
+      const saved = localStorage.getItem(DIFF_STORAGE_KEY);
+      if (saved && DIFFICULTIES.some((d) => d.id === saved)) return saved;
+    } catch {
+      /* ignore */
+    }
+    return DEFAULT_DIFFICULTY;
+  }
+
+  /** 当前难度配置（见 src/engine/wiring.js） */
+  get diff() {
+    return getDifficulty(this.difficulty);
+  }
+
+  /** 真实施工·走线阶段：面板尚未安装、尚未通电 */
+  isRoughIn() {
+    return Boolean(this.diff.roughIn && !this.panelsInstalled);
   }
 
   storageKey(id) {
@@ -66,9 +100,12 @@ export class Simulator {
     if (loaded) {
       this.components = loaded.components;
       this.wires = loaded.wires;
+      // 真实施工难度下沿用存档中的安装状态；其它难度面板始终视为已安装
+      this.panelsInstalled = this.diff.roughIn ? loaded.panelsInstalled === true : true;
     } else {
       this.components = structuredClone(sc.components);
       this.wires = usePreset ? presetWires(sc) : [];
+      this.panelsInstalled = !this.diff.roughIn;
     }
     this.evaluate();
     this.renderAll();
@@ -79,14 +116,19 @@ export class Simulator {
       localStorage.setItem(this.storageKey(this.scenarioId), JSON.stringify({
         components: this.components,
         wires: this.wires,
+        panelsInstalled: this.panelsInstalled,
       }));
     } catch {
       /* ignore quota errors */
     }
   }
 
+  snapshot() {
+    return JSON.stringify({ components: this.components, wires: this.wires, panelsInstalled: this.panelsInstalled });
+  }
+
   pushHistory() {
-    this.history.push(JSON.stringify({ components: this.components, wires: this.wires }));
+    this.history.push(this.snapshot());
     if (this.history.length > 50) this.history.shift();
   }
 
@@ -98,6 +140,7 @@ export class Simulator {
     const prev = JSON.parse(this.history.pop());
     this.components = prev.components;
     this.wires = prev.wires;
+    if (typeof prev.panelsInstalled === 'boolean') this.panelsInstalled = prev.panelsInstalled;
     this.selectedWireId = null;
     this.pendingTerm = null;
     this.evaluate();
@@ -106,6 +149,16 @@ export class Simulator {
   }
 
   evaluate() {
+    // 真实施工·走线阶段：面板与灯具尚未安装、尚未通电，只做无源求解（不触发跳闸/漏保动作）
+    if (this.isRoughIn()) {
+      const comps = this.components.map((c) => (c.type === 'power' ? { ...c, breaker: false, tripped: false } : { ...c }));
+      const res = solveCircuit(comps, this.wires);
+      res.roughIn = true;
+      res.trippedNow = false;
+      res.rcdTrippedNow = false;
+      this.result = res;
+      return;
+    }
     const { components, result } = evaluateWithProtection(this.components, this.wires);
     this.components = components;
     this.result = result;
@@ -149,34 +202,7 @@ export class Simulator {
 
   autoColor(fromId, toId) {
     if (this.selectedColor) return this.selectedColor;
-    const kindOf = (id) => {
-      const [cid, tk] = id.split(':');
-      const c = this.components.find((x) => x.id === cid);
-      if (!c) return '';
-      const t = COMPONENT_DEFS[c.type].terminals.find((x) => x.key === tk);
-      if (!t) return '';
-      if (t.kind === 'PE') return 'PE';
-      if (c.type === 'rcd') return tk.startsWith('L') ? 'L' : 'N';
-      if ((c.type === 'power' || c.type === 'socket') && tk === 'N') return 'N';
-      if (c.type === 'lamp' && tk === 'N') return 'N';
-      if ((c.type === 'power' || c.type === 'socket') && tk === 'L') return 'L';
-      if (c.type === 'switchDual') {
-        // L1/L2 为两组公共端（火线色），L11/L12 为出线触点
-        return tk === 'L1' || tk === 'L2' ? 'switchL' : 'contact';
-      }
-      if (c.type.startsWith('switch') && (tk === 'L' || tk === 'L1' || tk === 'L2')) {
-        // 公共端 L 保持火线色，触点端连线用黄色系
-        return tk === 'L' ? 'switchL' : 'contact';
-      }
-      return 'other';
-    };
-    const a = kindOf(fromId);
-    const b = kindOf(toId);
-    if (a === 'PE' || b === 'PE') return '#8bc34a';
-    if (a === 'N' || b === 'N') return '#1e88e5';
-    if (a === 'L' && b === 'L') return '#e53935';
-    if ((a === 'L' && b === 'switchL') || (b === 'L' && a === 'switchL')) return '#e53935';
-    return '#fbc02d';
+    return wireColorAdvice(fromId, toId, this.components).color;
   }
 
   addWire(from, to, colorOverride = null) {
@@ -190,6 +216,11 @@ export class Simulator {
       this.toast('这两个接线柱之间已有导线，已为您选中（可在下方改色或删除）');
       return false;
     }
+    // 真实施工难度：必须手动选择导线颜色（关闭智能配色）
+    if (this.diff.manualColor && !colorOverride && !this.selectedColor) {
+      this.toast('真实施工模式：请先在“导线颜色”色板上选择线色（红=火线 / 蓝=零线 / 黄绿=地线 / 黄=控制线 / 绿=联络线），再点击端子连线');
+      return false;
+    }
     this.pushHistory();
     const color = colorOverride || this.autoColor(from, to);
     const wire = {
@@ -200,7 +231,8 @@ export class Simulator {
       note: `${from} ↔ ${to}`,
     };
     this.wires.push(wire);
-    this.selectedWireId = wire.id;
+    // 真实施工难度下不自动选中刚连好的导线，便于直接切换下一种线色继续走线
+    this.selectedWireId = this.diff.manualColor ? null : wire.id;
     if (this.tutorial && this.tutorial.active) {
       const { completed } = this.tutorialStatus();
       const nextUn = completed.findIndex((v) => !v);
@@ -237,7 +269,65 @@ export class Simulator {
     this.selectedWireId = null;
     this.pendingTerm = null;
     this.afterTopologyChange();
-    this.toast('已加载标准接线方案，点击开关或查看真值表验证');
+    if (this.isRoughIn()) {
+      this.toast('已按标准方案沿线槽完成走线，请点击“🔧 安装开关插座面板”完成安装后再通电测试');
+    } else {
+      this.toast('已加载标准接线方案，点击开关或查看真值表验证');
+    }
+  }
+
+  /* ---------------- 接线难度与真实施工流程 ---------------- */
+
+  setDifficulty(id) {
+    if (!DIFFICULTIES.some((d) => d.id === id) || id === this.difficulty) return;
+    this.pushHistory();
+    this.difficulty = id;
+    try {
+      localStorage.setItem(DIFF_STORAGE_KEY, id);
+    } catch {
+      /* ignore */
+    }
+    const diff = this.diff;
+    // 真实施工难度进入“走线阶段”（面板未安装）；其它难度面板已安装、可直接测试
+    this.panelsInstalled = !diff.roughIn;
+    if (diff.manualColor) this.selectedColor = null;
+    this.pendingTerm = null;
+    this.evaluate();
+    this.save();
+    this.renderAll();
+    this.toast(`已切换为「${diff.name}」难度：${diff.summary}`);
+  }
+
+  /** 真实施工：完成线槽走线后安装开关、插座、灯头面板并通电 */
+  installPanels() {
+    if (!this.diff.roughIn || this.panelsInstalled) return;
+    this.pushHistory();
+    this.panelsInstalled = true;
+    this.selectedWireId = null;
+    this.pendingTerm = null;
+    this.evaluate();
+    this.save();
+    this.renderAll();
+    const n = this.wires.length;
+    if (this.result.tripped) {
+      this.toast(`已安装面板并通电，但检测到短路跳闸！请检查接线后点击“合闸复位”`);
+    } else {
+      this.toast(`已安装开关插座面板（共 ${n} 根导线），现在可以点击开关/插座通电测试`);
+    }
+  }
+
+  /** 真实施工：拆下面板回到走线阶段，可继续增减或整改导线 */
+  uninstallPanels() {
+    if (!this.diff.roughIn || !this.panelsInstalled) return;
+    this.pushHistory();
+    this.panelsInstalled = false;
+    this.selectedWireId = null;
+    this.pendingTerm = null;
+    this.components = this.components.map((c) => (c.type === 'power' ? { ...c, breaker: true, tripped: false } : c));
+    this.evaluate();
+    this.save();
+    this.renderAll();
+    this.toast('已拆下面板，回到走线阶段（可继续增减或整改导线，完成后重新安装面板）');
   }
 
   resetBreaker() {
@@ -379,6 +469,14 @@ export class Simulator {
       this.renderCanvas();
     });
     document.getElementById('btn-tutorial').addEventListener('click', () => this.startTutorial());
+    document.getElementById('btn-install-panels').addEventListener('click', () => {
+      if (this.isRoughIn()) this.installPanels();
+      else this.uninstallPanels();
+    });
+    document.getElementById('difficulty-bar').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-difficulty]');
+      if (btn) this.setDifficulty(btn.dataset.difficulty);
+    });
     document.getElementById('btn-auto-wire').addEventListener('click', () => this.autoWire());
     document.getElementById('btn-clear-wires').addEventListener('click', () => this.clearWires());
     document.getElementById('btn-undo').addEventListener('click', () => this.undo());
@@ -390,11 +488,8 @@ export class Simulator {
     document.getElementById('btn-export').addEventListener('click', () => this.exportJSON());
     document.getElementById('file-import').addEventListener('change', (e) => this.importJSON(e));
 
-    // 线色选择
+    // 线色选择（色板按钮由 renderColorBar 按当前难度重建，这里只做事件委托）
     const colorBar = document.getElementById('wire-color-bar');
-    colorBar.innerHTML = `<span class="palette-label">导线颜色</span>` +
-      `<button class="wire-color-btn auto ${this.selectedColor === null ? 'active' : ''}" data-color="auto" title="根据端子自动推荐颜色">智能</button>` +
-      WIRE_PALETTE.map((c) => `<button class="wire-color-btn" data-color="${c.value}" style="--sw:${c.value}" title="${c.name}"><i style="background:${c.value}"></i></button>`).join('');
     colorBar.addEventListener('click', (e) => {
       const btn = e.target.closest('.wire-color-btn');
       if (!btn) return;
@@ -404,8 +499,7 @@ export class Simulator {
         if (w) {
           this.pushHistory();
           w.color = this.selectedColor;
-          this.save();
-          this.renderAll();
+          this.afterTopologyChange();
           return;
         }
       }
@@ -569,6 +663,7 @@ export class Simulator {
         this.renderAll();
       }
       if (e.target.closest('#btn-hint-wire')) this.completeCurrentTutorialStep();
+      if (e.target.closest('#btn-tutorial-install')) this.installPanels();
       if (e.target.closest('#btn-tutorial-autowire')) {
         this.autoWire();
         this.startTutorial(false);
@@ -608,7 +703,13 @@ export class Simulator {
   }
 
   exportJSON() {
-    const data = JSON.stringify({ scenarioId: this.scenarioId, components: this.components, wires: this.wires }, null, 2);
+    const data = JSON.stringify({
+      scenarioId: this.scenarioId,
+      difficulty: this.difficulty,
+      panelsInstalled: this.panelsInstalled,
+      components: this.components,
+      wires: this.wires,
+    }, null, 2);
     const blob = new Blob([data], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -629,6 +730,7 @@ export class Simulator {
         this.pushHistory();
         this.components = parsed.components;
         this.wires = parsed.wires;
+        if (typeof parsed.panelsInstalled === 'boolean' && this.diff.roughIn) this.panelsInstalled = parsed.panelsInstalled;
         this.afterTopologyChange();
         this.toast('导入成功');
       } catch {
@@ -649,6 +751,9 @@ export class Simulator {
       this.pendingTerm = null;
       // 回到场景标准初始状态（断路器/漏保合闸、无漏电故障、开关处于初始档位）
       this.components = structuredClone(sc.components);
+      // 真实施工难度：教程从“走线阶段”开始，面板尚未安装
+      this.panelsInstalled = !this.diff.roughIn;
+      if (this.diff.manualColor) this.selectedColor = null;
     }
     this.tutorial = { active: true, focusStep: 0 };
     this.evaluate();
@@ -687,6 +792,10 @@ export class Simulator {
   }
 
   autoVerifyLoop() {
+    if (this.isRoughIn()) {
+      this.toast('面板尚未安装：请先完成线槽走线并点击“🔧 安装开关插座面板”，通电后再验证');
+      return;
+    }
     const sc = getScenario(this.scenarioId);
     const logic = analyzeSwitchLogic(this.components, this.wires, sc.logic || {});
     if (logic) {
@@ -726,11 +835,52 @@ export class Simulator {
 
   /* ---------------- 渲染 ---------------- */
   renderAll() {
+    this.renderDifficultyBar();
     this.renderScenarioTabs();
     this.renderColorBar();
+    this.renderPhaseStrip();
     this.renderCanvas();
     this.renderStatusAndPanels();
     this.renderSidePanel();
+  }
+
+  renderDifficultyBar() {
+    const bar = document.getElementById('difficulty-bar');
+    if (!bar) return;
+    const cur = this.diff;
+    bar.innerHTML = `<span class="palette-label">接线难度</span>` +
+      DIFFICULTIES.map((d) => `<button class="diff-btn ${d.id === cur.id ? 'active' : ''}" data-difficulty="${d.id}" title="${escapeHtml(d.desc)}">${d.icon} ${escapeHtml(d.name)}<em>${escapeHtml(d.tag)}</em></button>`).join('') +
+      `<span class="diff-desc" title="${escapeHtml(cur.desc)}">${escapeHtml(cur.summary)}</span>`;
+  }
+
+  renderPhaseStrip() {
+    const el = document.getElementById('phase-strip');
+    const btn = document.getElementById('btn-install-panels');
+    if (!el || !btn) return;
+    if (!this.diff.roughIn) {
+      el.classList.add('hidden');
+      el.innerHTML = '';
+      btn.classList.add('hidden');
+      return;
+    }
+    el.classList.remove('hidden');
+    btn.classList.remove('hidden');
+    const rough = this.isRoughIn();
+    btn.textContent = rough ? '🔧 安装开关插座面板' : '🔩 拆下面板继续走线';
+    btn.classList.toggle('btn-accent', rough);
+    btn.classList.toggle('btn-primary', !rough);
+    const steps = [
+      { label: '线槽走线（底盒预留线头）', state: rough ? 'active' : 'done' },
+      { label: '安装开关插座面板', state: rough ? 'todo' : 'done' },
+      { label: '通电测试', state: rough ? 'todo' : 'active' },
+    ];
+    el.innerHTML = `
+      <div class="phase-steps">
+        ${steps.map((s, i) => `${i ? '<span class="phase-arrow">→</span>' : ''}<span class="phase-step ${s.state}"><b>${i + 1}</b>${escapeHtml(s.label)}</span>`).join('')}
+      </div>
+      <span class="phase-hint">${rough
+        ? `当前为走线阶段：先把各色导线沿线槽敷设到各底盒并接到端子上（已敷设 ${this.wires.length} 根），再点击右上角“安装开关插座面板”。`
+        : '面板已安装并通电：点击开关/插座测试通断，下方真值表与安全诊断已生效。'}</span>`;
   }
 
   renderScenarioTabs() {
@@ -743,6 +893,14 @@ export class Simulator {
 
   renderColorBar() {
     const bar = document.getElementById('wire-color-bar');
+    const manual = this.diff.manualColor;
+    const peBg = 'repeating-linear-gradient(135deg,#facc15 0 3px,#8bc34a 3px 6px)';
+    const pickedText = this.selectedColor ? `已选：${colorName(this.selectedColor)}` : '真实施工：请先选线色';
+    bar.innerHTML = `<span class="palette-label">导线颜色</span>` +
+      (manual
+        ? `<span class="color-required-tag ${this.selectedColor ? 'picked' : ''}" id="color-required-tag">${escapeHtml(pickedText)}</span>`
+        : `<button class="wire-color-btn auto ${this.selectedColor === null ? 'active' : ''}" data-color="auto" title="根据端子自动推荐颜色">智能</button>`) +
+      WIRE_PALETTE.map((c) => `<button class="wire-color-btn ${c.family === 'pe' ? 'pe' : ''}" data-color="${c.value}" data-family="${c.family}" style="--sw:${c.value}" title="${escapeHtml(c.name)}"><i style="background:${c.family === 'pe' ? peBg : c.value}"></i></button>`).join('');
     bar.querySelectorAll('.wire-color-btn').forEach((b) => {
       b.classList.toggle('active', this.selectedColor === null ? b.dataset.color === 'auto' : b.dataset.color === this.selectedColor);
     });
@@ -750,8 +908,13 @@ export class Simulator {
 
   renderCanvas() {
     const sc = getScenario(this.scenarioId);
+    const diff = this.diff;
+    const rough = this.isRoughIn();
     let highlightTerms = [];
     let capText = `当前场景：${sc.title} — 点击开关本体切换状态，点击接线柱连线`;
+    if (rough) {
+      capText = `当前场景：${sc.title} — 真实施工 · 走线阶段：面板未安装，沿墙脚线槽把各色导线接到各底盒端子`;
+    }
     if (this.tutorial && this.tutorial.active) {
       const idx = this.currentStepIndex();
       this.tutorial.focusStep = idx;
@@ -761,7 +924,9 @@ export class Simulator {
         highlightTerms = [p.from, p.to];
         capText = `教程第 ${idx + 1}/${sc.preset.length} 步：连接 ${p.desc}（闪烁端子为当前目标）`;
       } else if (allDoneCheck(completed)) {
-        capText = `🎉 所有 ${sc.preset.length} 根教程导线均已连接完成！请测试开关功能`;
+        capText = rough
+          ? `🎉 所有 ${sc.preset.length} 根导线已沿线槽敷设完成！请点击“安装开关插座面板”完成安装`
+          : `🎉 所有 ${sc.preset.length} 根教程导线均已连接完成！请测试开关功能`;
       } else {
         highlightTerms = [p.from, p.to];
         capText = `查看第 ${idx + 1} 步（已完成）：${p.desc}，可点击其他未完成步骤继续`;
@@ -769,14 +934,23 @@ export class Simulator {
     } else if (this.pendingTerm) {
       capText = `已选中起点 ${this.pendingTerm}，请点击目标接线柱完成连线（Esc 取消）`;
     }
+    const roughInIds = rough
+      ? this.components.filter((c) => !ALWAYS_INSTALLED_TYPES.has(c.type)).map((c) => c.id)
+      : [];
+    const colorIssues = diff.strictColors ? checkWireColors(this.components, this.wires) : [];
     this.host.innerHTML = renderCircuitSVG(this.components, this.wires, this.result, {
       interactive: true,
       selectedWireId: this.selectedWireId,
       pendingTerm: this.pendingTerm,
       highlightTerms,
-      shortTerms: this.result.shortedTerminals || [],
-      xray: this.xray,
+      shortTerms: rough ? [] : (this.result.shortedTerminals || []),
+      xray: this.xray && !rough,
       caption: capText,
+      trunking: diff.trunking,
+      roughInIds,
+      colorCodedTerminals: diff.colorCodedTerminals && !rough,
+      hideVoltages: rough,
+      colorIssueWireIds: colorIssues.map((i) => i.wireId),
     });
   }
 
@@ -801,6 +975,49 @@ export class Simulator {
   renderStatusAndPanels() {
     this.renderWireToolbar();
     const sc = getScenario(this.scenarioId);
+    const diff = this.diff;
+    const rough = this.isRoughIn();
+    const colorIssues = diff.strictColors ? checkWireColors(this.components, this.wires) : [];
+    const colorIssueHtml = colorIssues.length
+      ? `<ul class="warn-list color-warn-list">${colorIssues.map((i) => `<li>🎨 ${escapeHtml(i.message)}</li>`).join('')}</ul>`
+      : '';
+
+    // 真实施工·走线阶段：面板与灯具尚未安装、尚未通电，只显示施工进度与线色验收
+    if (rough) {
+      document.getElementById('status-strip').innerHTML = `
+        <span class="stat-chip warn" id="phase-chip">🏗️ 走线阶段 · 面板未安装（未通电）</span>
+        <span class="stat-chip">线槽走线 · 已敷设 ${this.wires.length} 根导线</span>
+        <span class="stat-chip">标准参考方案 ${sc.preset.length} 根</span>
+        ${colorIssues.length
+          ? `<span class="stat-chip danger" id="color-check-chip">🎨 线色不符 ${colorIssues.length} 处</span>`
+          : (diff.strictColors && this.wires.length ? `<span class="stat-chip ok" id="color-check-chip">🎨 线色验收通过</span>` : '')}
+      `;
+      document.getElementById('logic-panel').innerHTML = `
+        <div class="panel-head">
+          <h3>施工阶段 · 线槽走线进行中</h3>
+          <span class="badge-pill fail">面板未安装</span>
+        </div>
+        <div class="alert-box">
+          <strong>真实施工流程：先走线，后装面板</strong>
+          <p>墙面目前只有线槽与底盒（预留线头），开关、插座、灯头尚未安装。请按线槽把各色导线从配电箱敷设到各底盒并接到对应端子上；走线完成后点击上方“🔧 安装开关插座面板”，再通电测试。</p>
+        </div>
+        <p class="mini-note">当前已敷设 ${this.wires.length} 根导线 · 标准参考方案共 ${sc.preset.length} 根。${diff.manualColor ? '本难度需先在色板上手动选择线色再连线。' : ''}</p>
+      `;
+      const diagRough = document.getElementById('diag-panel');
+      let htmlRough = `<div class="panel-head"><h3>走线阶段 · 线色与工艺检查</h3></div>`;
+      if (colorIssues.length) {
+        htmlRough += colorIssueHtml;
+        htmlRough += `<p class="mini-note">点击画布上带 <b>!</b> 标记的导线选中，再点击上方色板即可改正线色。</p>`;
+      } else if (this.wires.length === 0) {
+        htmlRough += `<p class="diag-ok muted">尚未敷设导线。${diff.manualColor ? '先在色板上选择导线颜色（红=火线 / 蓝=零线 / 黄绿=地线 / 黄=控制线 / 绿=联络线），再依次点击两个端子连线。' : '依次点击两个端子即可沿线槽走线。'}</p>`;
+      } else if (diff.strictColors) {
+        htmlRough += `<p class="diag-ok">✅ 已敷设 ${this.wires.length} 根导线，线色均符合规范。继续完成其余导线后安装面板。</p>`;
+      } else {
+        htmlRough += `<p class="diag-ok muted">已敷设 ${this.wires.length} 根导线。走线完成后点击“🔧 安装开关插座面板”。</p>`;
+      }
+      diagRough.innerHTML = htmlRough;
+      return;
+    }
 
     // 顶部状态条
     const strip = document.getElementById('status-strip');
@@ -826,6 +1043,7 @@ export class Simulator {
     strip.innerHTML = `
       ${this.result.tripped ? `<span class="stat-chip danger" id="breaker-state">⚡ 断路器跳闸断电</span>` : this.result.breakerClosed ? `<span class="stat-chip ok">● 电源合闸正常</span>` : `<span class="stat-chip warn">○ 断路器已分闸</span>`}
       ${rcdText}${lampText}${socketText}
+      ${colorIssues.length ? `<span class="stat-chip danger" id="color-check-chip">🎨 线色不符 ${colorIssues.length} 处</span>` : ''}
       <span class="stat-chip">导线 ${this.wires.length} 根</span>
       <span class="stat-chip">总负载功率 ${totalPower}W</span>
     `;
@@ -943,8 +1161,11 @@ export class Simulator {
     if (warns.length) {
       html += `<ul class="warn-list">${warns.map((w) => `<li>⚠ ${escapeHtml(w)}</li>`).join('')}</ul>`;
     }
+    if (colorIssues.length) {
+      html += colorIssueHtml;
+    }
     const anyTripped = this.result.tripped || rcdEntries.some(([, r]) => r.tripped);
-    if (!anyTripped && !warns.length) {
+    if (!anyTripped && !warns.length && !colorIssues.length) {
       if (this.wires.length === 0) {
         html += `<p class="diag-ok muted">画布尚未接线。点击任一接线柱再点击另一接线柱即可连线，或点击右上角“分步接线教程”。</p>`;
       } else if (rcdEntries.length) {
@@ -967,6 +1188,7 @@ export class Simulator {
       const { completed, allDone } = this.tutorialStatus();
       const idx = this.currentStepIndex();
       const step = sc.preset[idx];
+      const roughNow = this.isRoughIn();
       side.innerHTML = `
         <div class="side-card tutorial-card">
           <div class="panel-head">
@@ -976,14 +1198,21 @@ export class Simulator {
           <p class="tutorial-progress">已完成 ${completed.filter(Boolean).length} / ${sc.preset.length} 根导线</p>
           <div class="progress-track"><div class="progress-fill" style="width:${(completed.filter(Boolean).length / sc.preset.length) * 100}%"></div></div>
 
-          ${allDone ? `
-            <div class="alert-box success">
+          ${allDone ? (roughNow ? `
+            <div class="alert-box success" id="tutorial-all-done">
+              <strong>🎉 线槽走线全部完成！</strong>
+              <p>真实施工的下一步：把开关、插座、灯头的面板安装到底盒上，然后通电测试。${escapeHtml(sc.doneText || '')}</p>
+              <div class="btn-row">
+                <button class="btn btn-primary" id="btn-tutorial-install">🔧 安装开关插座面板</button>
+              </div>
+            </div>` : `
+            <div class="alert-box success" id="tutorial-all-done">
               <strong>🎉 接线全部完成！</strong>
               <p>${escapeHtml(sc.doneText || '现在请自由点击画布上的开关测试效果。若为多控场景，验证任意一个开关是否都能控制灯。')}</p>
               <div class="btn-row">
                 <button class="btn btn-primary" id="btn-auto-verify">自动验证接线逻辑</button>
               </div>
-            </div>` : `
+            </div>`) : `
             <div class="step-focus-box" id="tutorial-step-info">
               <div class="step-tag">当前步骤 ${idx + 1} / ${sc.preset.length}</div>
               <h4>${escapeHtml(step.desc)}</h4>
@@ -992,7 +1221,7 @@ export class Simulator {
                 <span>建议使用：<strong>${escapeHtml(step.colorName)}</strong></span>
               </div>
               <p>${escapeHtml(step.why)}</p>
-              <p class="hint-text">操作：点击闪烁的 ${step.from} 接线柱，再点击 ${step.to} 接线柱（或按住直接拖过去）。接错可点导线删除。</p>
+              <p class="hint-text">操作：点击闪烁的 ${step.from} 接线柱，再点击 ${step.to} 接线柱（或按住直接拖过去）。接错可点导线删除。${this.diff.manualColor ? ' 真实施工难度请先在色板上选择对应线色。' : ''}</p>
             </div>
             <div class="btn-row step-nav">
               <button class="btn" id="btn-prev-step" ${idx === 0 ? 'disabled' : ''}>← 上一步</button>
@@ -1029,9 +1258,18 @@ export class Simulator {
         </div>
         <ul class="keypoint-list">${sc.keyPoints.map((k) => `<li>${escapeHtml(k)}</li>`).join('')}</ul>
 
+        <div class="difficulty-box" id="difficulty-box">
+          <div class="difficulty-box-head"><span>${this.diff.icon} 当前难度：${escapeHtml(this.diff.name)}</span><span class="badge-soft">${escapeHtml(this.diff.tag)}</span></div>
+          <p>${escapeHtml(this.diff.desc)}</p>
+          <div class="wire-legend">
+            ${WIRE_PALETTE.map((c) => `<span class="legend-item"><i class="${c.family === 'pe' ? 'pe' : ''}" style="background:${c.value}"></i>${escapeHtml(c.name)}</span>`).join('')}
+          </div>
+        </div>
+
         <h4>快速上手</h4>
         <ul class="howto-list">
           <li><b>手动连线</b>：点击起点端子 → 点击终点端子；或按住端子拖拽到目标端子。</li>
+          <li><b>接线难度</b>：画布上方可切换“入门 / 标准 / 真实施工”。真实施工须先沿线槽走线并手动选色，再安装面板通电测试。</li>
           <li><b>操作开关</b>：点击 86 型面板大翘板切换通断（下方铭牌实时显示档位）；勾选“内部触点透视”可查看内部触点原理；点击断路器 C16 扳手可分/合闸。</li>
           <li><b>修改/删除导线</b>：点击导线选中后换色，或按 Delete / 双击导线删除。Ctrl+Z 撤销。</li>
           <li><b>安全试验</b>：故意把火线和零线短接，观察断路器自动跳闸与复位流程。</li>

@@ -45,14 +45,15 @@ function renderHome() {
   const heroRes = solveCircuit(heroComps, heroWires);
   document.getElementById('home-hero-preview').innerHTML = renderCircuitSVG(heroComps, heroWires, heroRes, {
     interactive: false,
-    caption: '示例：一灯双控标准接线（接通电源合闸即可点亮）',
+    trunking: true,
+    caption: '示例：一灯双控标准接线（线槽走线 + 面板已安装，合闸即可点亮）',
   });
 
   document.getElementById('home-cards').innerHTML = SCENARIOS.map((s) => {
     const comps = structuredClone(s.components);
     const wires = presetWires(s);
     const res = solveCircuit(comps, wires);
-    const miniSvg = renderCircuitSVG(comps, wires, res, { interactive: false, viewBox: '20 125 1080 350' });
+    const miniSvg = renderCircuitSVG(comps, wires, res, { interactive: false, trunking: true, viewBox: '20 122 1080 408' });
     return `
       <article class="home-card">
         <div class="home-card-head"><h3>${s.title}</h3><span class="badge-soft">${s.badge}</span></div>

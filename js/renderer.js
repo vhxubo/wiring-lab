@@ -1,4 +1,5 @@
 import { COMPONENT_DEFS } from '../src/engine/circuit.js';
+import { TRUNK, TRUNK_CLIPS, trunkingBranches, computeWireRoutes } from '../src/engine/trunking.js';
 
 export function escapeHtml(str) {
   return String(str)
@@ -315,6 +316,27 @@ function renderSocket(comp, result, opts) {
     </g>`;
 }
 
+/* ---------------- 真实施工：底盒（面板未安装） ---------------- */
+
+function renderRoughInBox(comp) {
+  const title = comp.type === 'lamp' ? '灯头底盒' : comp.type === 'socket' ? '插座底盒' : '开关底盒';
+  return `
+    <g class="comp-body rough-box" data-rough="${comp.id}">
+      <rect x="-48" y="-48" width="96" height="96" rx="9" fill="#dde4ec" stroke="#8d9aab" stroke-width="1.6" filter="url(#cardShadow)"/>
+      <rect x="-42" y="-42" width="84" height="84" rx="6" fill="#c6d0dc" stroke="#9aa8b8" stroke-width="1"/>
+      <rect x="-31" y="-31" width="62" height="62" rx="4" fill="#8593a5" stroke="#66748a" stroke-width="1.2"/>
+      <rect x="-27" y="-27" width="54" height="54" rx="3" fill="#6d7c90" opacity="0.8"/>
+      <circle cx="-37" cy="-37" r="3.2" fill="#a8b4c2" stroke="#64748b" stroke-width="0.8"/>
+      <circle cx="37" cy="-37" r="3.2" fill="#a8b4c2" stroke="#64748b" stroke-width="0.8"/>
+      <circle cx="-37" cy="37" r="3.2" fill="#a8b4c2" stroke="#64748b" stroke-width="0.8"/>
+      <circle cx="37" cy="37" r="3.2" fill="#a8b4c2" stroke="#64748b" stroke-width="0.8"/>
+      <text x="0" y="-6" text-anchor="middle" font-size="12" font-weight="800" fill="#e2e8f0">${title}</text>
+      <text x="0" y="11" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fbbf24">面板未安装</text>
+      <text x="0" y="25" text-anchor="middle" font-size="8.5" fill="#e2e8f0">预留线头待接线</text>
+      ${compStateTag(56, `${comp.label || comp.id} · 底盒`, '#f1f5f9', '#475569')}
+    </g>`;
+}
+
 /* ---------------- 接线柱（真实背面铜接线端子 + 十字螺丝） ---------------- */
 
 function renderBackMounts(comp) {
@@ -338,8 +360,12 @@ function renderTerminal(comp, t, result, opts) {
   const isDragStart = opts.dragWire && opts.dragWire.from === id;
   const isHighlight = (opts.highlightTerms || []).includes(id);
   const v = result?.voltages?.[id];
-  const haloColor = t.kind === 'PE' ? '#65a30d' : t.kind === 'N' ? '#2563eb' : t.kind === 'L' ? '#dc2626' : '#ea580c';
-  const titleText = `${comp.label || comp.id} — 接线端子 ${t.label}${typeof v === 'number' ? `（当前对地电位 ${Math.round(v)}V）` : ''}。点击后点另一接线柱，或按住直接拖拽连线。`;
+  const coded = opts.colorCodedTerminals !== false;
+  const haloColor = !coded
+    ? '#475569'
+    : t.kind === 'PE' ? '#65a30d' : t.kind === 'N' ? '#2563eb' : t.kind === 'L' ? '#dc2626' : '#ea580c';
+  const voltageText = !opts.hideVoltages && typeof v === 'number' ? `（当前对地电位 ${Math.round(v)}V）` : '';
+  const titleText = `${comp.label || comp.id} — 接线端子 ${t.label}${voltageText}。点击后点另一接线柱，或按住直接拖拽连线。`;
 
   return `
     <g class="terminal" data-term="${id}" transform="translate(${x},${y})" style="cursor:crosshair">
@@ -358,6 +384,7 @@ function renderTerminal(comp, t, result, opts) {
 
 export function renderComponentInner(comp, result, options = {}) {
   const opts = typeof options === 'boolean' ? { interactive: options } : options;
+  if (opts.rough) return renderRoughInBox(comp);
   switch (comp.type) {
     case 'power': return renderPower(comp, result, opts.interactive);
     case 'switch1': return renderSwitch1(comp, opts);
@@ -371,8 +398,53 @@ export function renderComponentInner(comp, result, options = {}) {
   }
 }
 
+/** 线槽底座（槽体 + 内凹阴影） */
+function trunkBaseLayer(components) {
+  const branches = trunkingBranches(components);
+  const mainW = TRUNK.x2 - TRUNK.x1;
+  const branchEls = branches.map((b) => {
+    const x = b.x - TRUNK.branchW / 2;
+    const y = b.y1;
+    const h = TRUNK.centerY + TRUNK.h / 2 - b.y1;
+    return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${TRUNK.branchW}" height="${h.toFixed(1)}" rx="2.5" fill="#e6ebf1" stroke="#a9b7c6" stroke-width="1.1"/>
+      <line x1="${(x + 2).toFixed(1)}" y1="${(y + 2).toFixed(1)}" x2="${(x + 2).toFixed(1)}" y2="${(TRUNK.centerY + TRUNK.h / 2 - 2).toFixed(1)}" stroke="#ffffff" stroke-width="1.2" opacity="0.85"/>`;
+  }).join('');
+  return `
+    <g class="trunk-main" pointer-events="none">
+      <rect x="${TRUNK.x1}" y="${TRUNK.y}" width="${mainW}" height="${TRUNK.h}" rx="4" fill="#e6ebf1" stroke="#a9b7c6" stroke-width="1.2"/>
+      <line x1="${TRUNK.x1 + 5}" y1="${TRUNK.y + 2.5}" x2="${TRUNK.x2 - 5}" y2="${TRUNK.y + 2.5}" stroke="#ffffff" stroke-width="1.4" opacity="0.9"/>
+      <line x1="${TRUNK.x1 + 4}" y1="${TRUNK.y + TRUNK.h - 3}" x2="${TRUNK.x2 - 4}" y2="${TRUNK.y + TRUNK.h - 3}" stroke="#c3cfdb" stroke-width="1"/>
+    </g>
+    <g class="trunk-branches" pointer-events="none">${branchEls}</g>`;
+}
+
+/** 线槽盖板（半透明压在线缆上方，让导线呈现“敷设在槽内”的质感，并绘制固定卡扣） */
+function trunkCoverLayer(components) {
+  const branches = trunkingBranches(components);
+  const mainW = TRUNK.x2 - TRUNK.x1;
+  const clips = TRUNK_CLIPS.map((x) => `<rect x="${x - 4}" y="${TRUNK.y - 1.5}" width="8" height="${TRUNK.h + 3}" rx="2" fill="#cbd5e1" stroke="#8fa0b3" stroke-width="0.8"/>`).join('');
+  const branchEls = branches.map((b) => {
+    const x = b.x - TRUNK.branchW / 2;
+    const y = b.y1;
+    const h = TRUNK.centerY + TRUNK.h / 2 - b.y1;
+    return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${TRUNK.branchW}" height="${h.toFixed(1)}" rx="2.5" fill="#ffffff" fill-opacity="0.1" stroke="#93a4b6" stroke-width="1"/>`;
+  }).join('');
+  return `
+    <g class="trunk-cover" pointer-events="none">
+      <rect x="${TRUNK.x1}" y="${TRUNK.y}" width="${mainW}" height="${TRUNK.h}" rx="4" fill="#ffffff" fill-opacity="0.1" stroke="#93a4b6" stroke-width="1.1"/>
+      ${branchEls}
+      ${clips}
+    </g>`;
+}
+
 /**
  * 生成完整 SVG 字符串
+ * options 新增：
+ *   trunking           是否绘制线槽并沿线槽敷设导线（标准 / 真实施工难度）
+ *   roughInIds         尚未安装面板、仅显示底盒的器件 id 列表（真实施工·走线阶段）
+ *   colorCodedTerminals 端子标识是否按线色着色（真实施工阶段为 false，需自行辨认 L/N/PE）
+ *   hideVoltages       是否隐藏端子电位提示（未通电时）
+ *   colorIssueWireIds  线色验收不合格的导线 id 列表（绘制告警角标）
  */
 export function renderCircuitSVG(components, wires, result, options = {}) {
   const opts = {
@@ -383,9 +455,18 @@ export function renderCircuitSVG(components, wires, result, options = {}) {
     highlightTerms: [],
     shortTerms: [],
     xray: false,
+    trunking: false,
+    roughInIds: [],
+    colorCodedTerminals: true,
+    hideVoltages: false,
+    colorIssueWireIds: [],
     ...options,
   };
   const compMap = new Map(components.map((c) => [c.id, c]));
+  const roughSet = new Set(opts.roughInIds || []);
+  const colorIssueSet = new Set(opts.colorIssueWireIds || []);
+  const routes = opts.trunking ? computeWireRoutes(components, wires) : null;
+  const wireW = opts.trunking ? 2.4 : 4.5;
 
   const wireEls = wires.map((w) => {
     const [ca, ka] = w.from.split(':');
@@ -400,27 +481,44 @@ export function renderCircuitSVG(components, wires, result, options = {}) {
     const y1 = c1.y + t1.dy;
     const x2 = c2.x + t2.dx;
     const y2 = c2.y + t2.dy;
-    const extraSag = ((hashStr(w.id) % 5) - 2) * 9;
-    const d = wirePathD(x1, y1, x2, y2, extraSag);
+    const route = routes ? routes.get(w.id) : null;
+    let d;
+    let mid;
+    if (route) {
+      d = route.d;
+      mid = route.mid;
+    } else {
+      const extraSag = ((hashStr(w.id) % 5) - 2) * 9;
+      d = wirePathD(x1, y1, x2, y2, extraSag);
+      mid = { x: (x1 + x2) / 2, y: (y1 + y2) / 2 + 46 };
+    }
     const isSel = opts.selectedWireId === w.id;
     const isShort = opts.shortTerms.length > 0 && opts.shortTerms.includes(w.from) && opts.shortTerms.includes(w.to);
     const halo = isSel
-      ? `<path d="${d}" fill="none" stroke="#1e88e5" stroke-width="13" stroke-linecap="round" opacity="0.3" pointer-events="none"/>`
+      ? `<path d="${d}" fill="none" stroke="#1e88e5" stroke-width="${opts.trunking ? 10 : 13}" stroke-linecap="round" opacity="0.3" pointer-events="none"/>`
       : '';
     const shortGlow = isShort
       ? `<path d="${d}" fill="none" stroke="#ff1744" stroke-width="8" stroke-linecap="round" opacity="0.45" class="short-flash" pointer-events="none"/>`
       : '';
+    // 黄绿双色地线：绿色外皮 + 黄色螺旋纹（原始线色还原）
     const inner = w.color === '#8bc34a'
-      ? `<path d="${d}" fill="none" stroke="#facc15" stroke-width="1.6" stroke-dasharray="7 6" stroke-linecap="round" pointer-events="none"/>`
+      ? `<path d="${d}" fill="none" stroke="#facc15" stroke-width="${opts.trunking ? 1.25 : 1.6}" stroke-dasharray="${opts.trunking ? '5 4' : '7 6'}" stroke-linecap="round" pointer-events="none"/>`
+      : '';
+    const colorBadge = colorIssueSet.has(w.id)
+      ? `<g class="wire-color-badge" pointer-events="none">
+          <circle cx="${mid.x.toFixed(1)}" cy="${mid.y.toFixed(1)}" r="8" fill="#f59e0b" stroke="#ffffff" stroke-width="1.5"/>
+          <text x="${mid.x.toFixed(1)}" y="${(mid.y + 3.5).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#ffffff">!</text>
+          <title>导线颜色不符合规范：点击选中后可在上方色板改色</title>
+        </g>`
       : '';
     const hit = opts.interactive
       ? `<path class="wire-hit" data-wire-id="${w.id}" d="${d}" fill="none" stroke="rgba(0,0,0,0)" stroke-width="16" style="cursor:pointer;pointer-events:stroke"><title>点击选中导线（可改色或删除）</title></path>`
       : '';
-    return `${halo}${shortGlow}<path class="wire-line" data-wire="${w.id}" d="${d}" fill="none" stroke="${w.color}" stroke-width="4.5" stroke-linecap="round" style="pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,0.22))"/>${inner}${hit}`;
+    return `${halo}${shortGlow}<path class="wire-line" data-wire="${w.id}" d="${d}" fill="none" stroke="${w.color}" stroke-width="${wireW}" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,0.22))"/>${inner}${hit}${colorBadge}`;
   }).join('');
 
   const backs = components.map((c) => renderBackMounts(c)).join('');
-  const bodies = components.map((c) => `<g transform="translate(${c.x},${c.y})">${renderComponentInner(c, result, { interactive: opts.interactive, xray: opts.xray })}</g>`).join('');
+  const bodies = components.map((c) => `<g transform="translate(${c.x},${c.y})">${renderComponentInner(c, result, { interactive: opts.interactive, xray: opts.xray, rough: roughSet.has(c.id) })}</g>`).join('');
   const terminals = components
     .map((c) => COMPONENT_DEFS[c.type].terminals.map((t) => renderTerminal(c, t, result, opts)).join(''))
     .join('');
@@ -441,12 +539,21 @@ export function renderCircuitSVG(components, wires, result, options = {}) {
   const vbParts = vb.split(/\s+/).map(Number);
   const [vx, vy, vw, vh] = vbParts;
   const capY = opts.viewBox ? vy + 26 : -10;
+  const bg = opts.trunking
+    ? `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="url(#wallGrad)"/>
+    <line x1="${vx}" y1="${TRUNK.y + TRUNK.h + 6}" x2="${vx + vw}" y2="${TRUNK.y + TRUNK.h + 6}" stroke="#d7dfe8" stroke-width="1" opacity="0.7"/>
+    <text x="${TRUNK.x1 + 2}" y="${TRUNK.y + TRUNK.h + 22}" font-size="9.5" font-weight="700" fill="#8796a8">PVC 线槽 · 导线沿槽敷设（红=火线 蓝=零线 黄绿=PE 黄=控制线 绿=联络线）</text>`
+    : `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="#f7fafc"/>
+    <rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="url(#gridPattern)"/>`;
+  const trunkBase = opts.trunking ? trunkBaseLayer(components) : '';
+  const trunkCover = opts.trunking ? trunkCoverLayer(components) : '';
   return `<svg viewBox="${vb}" class="circuit-svg ${opts.interactive ? 'interactive' : 'static-svg'}" xmlns="http://www.w3.org/2000/svg" role="application" aria-label="电路仿真画布">
-    <rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="#f7fafc"/>
-    <rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="url(#gridPattern)"/>
+    ${bg}
     ${opts.caption ? `<text x="${vx + 22}" y="${capY}" font-size="14" font-weight="700" fill="#455a64">${escapeHtml(opts.caption)}</text>` : ''}
+    <g class="layer-trunk">${trunkBase}</g>
     <g class="layer-backs">${backs}</g>
     <g class="layer-wires">${wireEls}</g>
+    <g class="layer-trunk-cover">${trunkCover}</g>
     <g class="layer-bodies">${bodies}</g>
     <g class="layer-terminals">${terminals}</g>
     <g class="layer-drag">${dragPath}</g>
